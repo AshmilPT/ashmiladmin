@@ -172,7 +172,6 @@
     }));
     $('#messages-list')?.addEventListener('change', onMessageStatusChange);
     $('#messages-list')?.addEventListener('click', onMessageAction);
-    $('#project-modal')?.querySelector('form')?.addEventListener('submit', handleCreateProject);
   }
   async function loadOverviewMetrics() {
     try {
@@ -322,6 +321,7 @@
         loadInbox();
         loadOverviewMetrics();
       })
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'contact_messages'},() => { loadInbox(); loadOverviewMetrics(); })
       .subscribe();
   }
 
@@ -381,10 +381,6 @@
   async function initContent() {
     const saveButton = $$('button').find((button) => button.textContent.includes('Save & Publish Changes'));
     saveButton?.addEventListener('click', saveContent);
-    const skillsButton = $$('button').find((button) => button.textContent.includes('Add Skill'));
-    skillsButton?.addEventListener('click', addSkill);
-    const awardsButton = $$('button').find((button) => button.textContent.includes('Add Award'));
-    awardsButton?.addEventListener('click', addAchievement);
     await Promise.all([loadContent(),loadSkills(),loadAchievements()]);
   }
   async function loadContent() {
@@ -449,6 +445,10 @@
     if (result.error) { showToast(result.error.message,true); return; }
     await loadAchievements(); showToast('Achievement added.');
   }
+
+  window.addSkill = addSkill;
+  window.addAchievement = addAchievement;
+  window.saveContent = saveContent;
 
   document.addEventListener('DOMContentLoaded', () => {
     if ($('#admin-login-form')) initLogin();
