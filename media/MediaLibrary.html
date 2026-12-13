@@ -1,0 +1,385 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Media Library &amp; Upload Center — Atelier Studio Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#FFB4A1',
+        'on-primary': '#5D1805',
+        'primary-container': '#E07A5F',
+        'on-primary-container': '#5B1604',
+        'secondary': '#9FD1B8',
+        'on-secondary': '#023826',
+        'secondary-container': '#1F4F3C',
+        'on-secondary-container': '#8EC0A7',
+        'tertiary': '#5EDBC1',
+        'on-tertiary': '#00382F',
+        'tertiary-container': '#19A992',
+        'on-tertiary-container': '#00362D',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'warning': '#FBBB49',
+        'on-warning': '#432C00',
+        'warning-container': '#604100',
+        'on-warning-container': '#FFDEAC',
+        'info': '#94CCFF',
+        'on-info': '#003352',
+        'info-container': '#004B74',
+        'on-info-container': '#CDE5FF',
+        'background': '#151312',
+        'on-background': '#E8E1DF',
+        'surface': '#151312',
+        'surface-dim': '#151312',
+        'surface-bright': '#3B3937',
+        'surface-container-lowest': '#100E0D',
+        'surface-container-low': '#1D1B1A',
+        'surface-container': '#211F1E',
+        'surface-container-high': '#2C2928',
+        'surface-container-highest': '#373433',
+        'on-surface': '#E8E1DF',
+        'surface-variant': '#55423E',
+        'on-surface-variant': '#DBC1BA',
+        'outline': '#A38B86',
+        'outline-variant': '#55423E',
+        'inverse-surface': '#E8E1DF',
+        'inverse-on-surface': '#33302F',
+        'inverse-primary': '#9A442D',
+        'shadow': '#000000',
+        'scrim': '#000000',
+      },
+      borderRadius: {
+        'xs': '4px',
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '10px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Display"', 'sans-serif'],
+        'headline': ['"Red Hat Display"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
+        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body data-page="media" class="bg-surface text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container">
+
+  <div class="flex min-h-[1024px] w-full" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Desktop Sidebar (Shell Parity) -->
+    <aside class="hidden lg:flex lg:w-64 shrink-0 flex-col justify-between bg-surface-container-lowest border-r border-outline-variant min-h-[1024px] p-gutter-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center justify-between gap-gutter-sm px-gutter-sm">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-8 h-8 rounded-sm bg-primary-container text-on-primary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">deployed_code</span>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-lg text-on-surface tracking-tight" data-design-text-token="title-lg">Atelier</span>
+              <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">COMMAND V2.4</span>
+            </div>
+          </div>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="System online" class="inline-block w-2 h-2 rounded-full bg-secondary"></span>
+        </div>
+
+        <nav aria-label="Admin Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="/overview/ExecutiveOverview.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Overview</span>
+          </a>
+
+          <a href="/overview/ExecutiveOverview.html#projects" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">folder_special</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Portfolio Projects</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container-high text-on-surface-variant border border-outline-variant">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">24</span>
+            </span>
+          </a>
+
+          <a href="#library" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm bg-surface-container-high text-on-surface border border-outline-variant">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">perm_media</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Media Library</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface-variant border border-outline-variant">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">186</span>
+            </span>
+          </a>
+
+          <a href="#upload-center" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cloud_upload</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Upload Center</span>
+          </a>
+
+          <a href="/overview/ExecutiveOverview.html#projects" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">category</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Categories</span>
+          </a>
+
+          <a href="/content/ContentManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">memory</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Skills &amp; Technologies</span>
+          </a>
+
+          <a href="/content/ContentManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">workspace_premium</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Achievements</span>
+          </a>
+
+          <a href="/content/ContentManagement.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">edit_note</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Content Management</span>
+          </a>
+
+          <a href="/overview/ExecutiveOverview.html#messages" data-nav-item="Messages &amp; Inbox" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"><span class="flex items-center gap-gutter-md"><span class="material-symbols-outlined text-title-lg" aria-hidden="true">mark_email_unread</span><span class="font-label text-label-lg">Messages &amp; Inbox</span></span><span class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container-high text-on-surface-variant border border-outline-variant"><span id="messages-unread-nav" class="font-mono text-mono-sm tabular-nums">0</span></span></a><a href="/overview/ExecutiveOverview.html#analytics" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">donut_large</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Storage Analytics</span>
+          </a>
+
+          <a href="#settings" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col gap-gutter-md pt-gutter-lg border-t border-outline-variant">
+        <div class="flex items-center gap-gutter-md px-gutter-xs">
+          <div class="w-9 h-9 rounded-full bg-primary-container text-on-primary-container border border-outline-variant flex items-center justify-center font-headline font-semibold">A</div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">Ashmil PT</span>
+            <span class="font-body text-body-sm text-on-surface-variant truncate" data-design-text-token="body-sm">Robotics &amp; IoT</span>
+          </div>
+        </div>
+        <a href="/index.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant hover:bg-surface-container hover:text-error transition-colors duration-state-change w-full text-left">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">logout</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Logout</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <header class="sticky top-0 z-20 bg-surface/80 backdrop-blur-md border-b border-outline-variant px-gutter-lg lg:px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <button type="button" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).showModal()" aria-label="Open navigation menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-sm bg-surface-container text-on-surface border border-outline-variant">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">ATELIER</span>
+            <span class="text-outline">/</span>
+            <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Media Library &amp; Upload Center</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <div class="hidden sm:flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant">
+            <span class="w-2 h-2 rounded-full bg-secondary"></span>
+            <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">68.4 / 100 GB USED</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 w-full max-w-[1440px] mx-auto px-gutter-lg lg:px-gutter-xl py-gutter-xl pb-24 flex flex-col gap-section">
+
+        <!-- ADVANCED MEDIA UPLOAD CENTER -->
+        <section id="upload-center" class="bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-lg">
+          <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Media Upload Center</h1>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Images and PDFs store to CDN. MP4, MOV, and WebM videos upload securely to Vimeo via server-side tokens.</p>
+            </div>
+            <span class="px-gutter-md py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">VIMEO SERVER PROXY READY</span>
+          </header>
+
+          <div class="border border-dashed border-outline-variant rounded p-gutter-xl bg-surface-container-low flex flex-col items-center justify-center gap-gutter-md text-center">
+            <span class="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">cloud_upload</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Drag and drop multiple files here</span>
+              <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">IMAGES: JPG, PNG, WEBP, SVG · VIDEOS (VIMEO): MP4, MOV, WEBM · DOCS: PDF</span>
+            </div>
+            <input id="multi-upload" type="file" multiple class="hidden" onchange="handleFiles(this.files)">
+            <button type="button" onclick="document.getElementById(&#39;multi-upload&#39;).click()" class="px-gutter-lg py-gutter-sm rounded-sm bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary font-label text-label-lg">Select Files to Upload</button>
+          </div>
+
+          <div id="upload-queue" hidden class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between bg-surface-container-low border border-outline-variant rounded-sm p-gutter-md">
+              <span id="queue-label" class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Uploaded to Vimeo &amp; CDN</span>
+              <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">100% COMPLETE</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- MEDIA LIBRARY TOOLBAR & ASSETS -->
+        <section id="library" class="flex flex-col gap-gutter-lg">
+          <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <button type="button" onclick="filterMedia(&#39;All&#39;, this)" class="type-btn px-gutter-md py-gutter-xs rounded-full bg-primary-container text-on-primary-container font-label text-label-md">All Assets</button>
+              <button type="button" onclick="filterMedia(&#39;image&#39;, this)" class="type-btn px-gutter-md py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant font-label text-label-md">Images</button>
+              <button type="button" onclick="filterMedia(&#39;video&#39;, this)" class="type-btn px-gutter-md py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant font-label text-label-md">Vimeo Videos</button>
+              <button type="button" onclick="filterMedia(&#39;doc&#39;, this)" class="type-btn px-gutter-md py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant font-label text-label-md">Documents</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <input id="media-search" type="search" oninput="searchMedia()" placeholder="Search filename..." class="w-52 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface placeholder:text-outline font-body text-body-sm px-gutter-md py-gutter-xs">
+              <button type="button" onclick="toggleViewMode()" id="view-toggle-btn" class="px-gutter-md py-gutter-xs rounded-sm bg-surface-container-high text-on-surface border border-outline-variant font-label text-label-md">List View</button>
+            </div>
+          </header>
+
+          <!-- Media Grid -->
+          <div id="media-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-lg items-stretch">
+            <article data-type="image" class="media-card h-full bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col justify-between gap-gutter-md">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrABLnz_DE-mtF4TQ4LE4cJPhe2q9NyVYvFFhiRbMhIPMbmU3CTRWtoZngOh1_7w1W2chWj10ZHPocgwPtEjd0deneeb-Gg1yDr_99ptVhMqHbESeZYCQ0PuLgoI15WbpPhIHXi2kXiAo0Njs2y7pgPNSdsT3beoovWYScLQNsIJQxqhigchrFY3o-Sgln8iWstiDxzbJbbEQP_aJLxo3amkTsHWU05dbs1b-r8iQ507fKR4H-mVb_PYPmwv8XaZXz8" alt="hexapod-actuator.webp" class="w-full h-36 object-cover rounded-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">hexapod-actuator.webp</span>
+                <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">4.2 MB · Dec 12, 2026</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <button type="button" onclick="copyUrl(&#39;https://cdn.atelier.studio/hexapod-actuator.webp&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-container-high text-on-surface font-label text-label-sm">Copy URL</button>
+                <button type="button" onclick="showToast(&#39;Asset replaced.&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface font-label text-label-sm">Replace</button>
+              </div>
+            </article>
+
+            <article data-type="video" class="media-card h-full bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col justify-between gap-gutter-md">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBjvA6BoinTbRCHbWWG0idymPThltMZPIfijj6MVhpBiplSHtCjdb0A5-15Qc78yRatcWkM1yaBteK_BlJcadNTu2hZFp7RjJ_2Hqg_fXSuD282srYmBiDuwk6viibNjpn3OUwtPUwmJcE5z6jPT39m1raEjCAr8G8T39dUxQ9yG7TIt-nwbzDxGfVmK2TZ5MTy9eTC-MnLK9Awp8Hys_caf2SOJpIOslS0iomTkemo6C7MUN3DNJy4otNd3ocA-F7q5M-M" alt="showreel-2026.mp4" class="w-full h-36 object-cover rounded-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between gap-gutter-xs">
+                  <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">showreel-2026.mp4</span>
+                  <span class="px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">VIMEO</span>
+                </div>
+                <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">ID #9482104 · 184.6 MB</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <button type="button" onclick="copyUrl(&#39;https://player.vimeo.com/video/9482104&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-container-high text-on-surface font-label text-label-sm">Copy URL</button>
+                <button type="button" onclick="showToast(&#39;Vimeo metadata refreshed.&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface font-label text-label-sm">Edit</button>
+              </div>
+            </article>
+
+            <article data-type="image" class="media-card h-full bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col justify-between gap-gutter-md">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCFFsBixY8Hh0px7URxGmy-E42pyxD8XtfvzLnYHdktSHTexYpHjHVleWFIvBzp5qVaoArpGKF2NAM-vAjvvnklaV3RnBge60W_w6mw4o5nshcfuwPHrbYfOFkb1JrOHWgWAGQW9gtmfXRkMhYMsGEZZoWQLlZ82snshuWOFXMMi1P97ifJGi2CPtPIUqsvpoD0eJtuREhmYAVWp_1KxcnakqWR8odr663HE4vvFYPvzhphOtvwpFPrfdzmB7wl" alt="neural-mesh-v3.png" class="w-full h-36 object-cover rounded-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">neural-mesh-v3.png</span>
+                <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">6.8 MB · Dec 09, 2026</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <button type="button" onclick="copyUrl(&#39;https://cdn.atelier.studio/neural-mesh-v3.png&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-container-high text-on-surface font-label text-label-sm">Copy URL</button>
+                <button type="button" onclick="showToast(&#39;Asset replaced.&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface font-label text-label-sm">Replace</button>
+              </div>
+            </article>
+
+            <article data-type="doc" class="media-card h-full bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col justify-between gap-gutter-md">
+              <div class="w-full h-36 rounded-sm bg-surface-container-lowest border border-outline-variant flex flex-col items-center justify-center gap-gutter-xs">
+                <span class="material-symbols-outlined text-headline-lg text-tertiary" aria-hidden="true">description</span>
+                <span class="font-mono text-mono-sm text-tertiary" data-design-text-token="mono-sm">PDF DOCUMENT</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">lidar-architecture-spec.pdf</span>
+                <span class="font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">3.8 MB · Dec 05, 2026</span>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <button type="button" onclick="copyUrl(&#39;https://cdn.atelier.studio/lidar-architecture-spec.pdf&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm bg-surface-container-high text-on-surface font-label text-label-sm">Copy URL</button>
+                <button type="button" onclick="showToast(&#39;Downloading PDF...&#39;)" class="px-gutter-sm py-gutter-xs rounded-sm text-on-surface-variant hover:text-on-surface font-label text-label-sm">Download</button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Navigation Drawer -->
+  <dialog id="mobile-nav-drawer" data-component-id="modal-drawer" data-component-type="modal" data-component-variant="drawer" aria-labelledby="mobile-drawer-title" class="bg-surface-container-lowest text-on-surface border-r border-outline-variant w-72 min-h-[1024px] m-0 p-gutter-xl backdrop:bg-scrim/70" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <header class="flex items-center justify-between gap-gutter-sm mb-gutter-xl">
+      <h2 id="mobile-drawer-title" class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Atelier Admin</h2>
+      <button type="button" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).close()" aria-label="Close navigation" class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-surface-container text-on-surface-variant">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <nav class="flex flex-col gap-gutter-xs">
+      <a href="/overview/ExecutiveOverview.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant font-label text-label-lg">Overview</a>
+      <a href="/overview/ExecutiveOverview.html#projects" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant font-label text-label-lg">Portfolio Projects</a>
+      <a href="#library" onclick="document.getElementById(&#39;mobile-nav-drawer&#39;).close()" class="px-gutter-md py-gutter-sm rounded-sm bg-surface-container-high text-on-surface font-label text-label-lg">Media Library</a>
+      <a href="/content/ContentManagement.html" class="px-gutter-md py-gutter-sm rounded-sm text-on-surface-variant font-label text-label-lg">Content Management</a>
+    </nav>
+  </dialog>
+
+  <div id="toast-banner" hidden role="status" class="fixed bottom-6 right-6 z-50 px-gutter-lg py-gutter-md rounded bg-surface-container-highest text-on-surface border border-outline-variant flex items-center gap-gutter-sm">
+    <span class="w-2 h-2 rounded-full bg-secondary"></span>
+    <span id="toast-message" class="font-label text-label-md" data-design-text-token="label-md">Copied</span>
+  </div>
+
+  <script src="/config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script defer src="/assets/atelier-admin.js"></script>
+
+
+
+</body></html>
