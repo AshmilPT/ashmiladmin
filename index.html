@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#151312">
+<title>Ashmil Studio — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&family=Commissioner:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<script defer src="config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script defer src="assets/app.js"></script>
+</head>
+<body class="admin-body">
+<div class="noise"></div>
+<section id="login-screen" class="login-screen auth-spotlight">
+  <div class="login-card">
+    <header class="login-header">
+      <div class="login-brand-row">
+        <a class="brand login-brand" href="https://ashmil-portfolio-six.vercel.app" target="_blank" rel="noopener noreferrer">
+          <span class="brand-mark material-symbols-outlined" aria-hidden="true">deployed_code</span>
+          <span>ASHMIL <b>STUDIO</b></span>
+        </a>
+        <span class="protected"><span></span> PROTECTED</span>
+      </div>
+      <div class="login-heading">
+        <h1>Administrator Sign In</h1>
+        <p>Authenticate with your administrator account to access your private portfolio command center.</p>
+      </div>
+    </header>
+    <form id="account-login-form" class="auth-form">
+      <div class="auth-field">
+        <label for="admin-email">Administrator Email</label>
+        <input id="admin-email" name="email" type="email" autocomplete="username" placeholder="Enter your admin email" required>
+      </div>
+      <div class="auth-field">
+        <div class="field-label-row">
+          <label for="admin-pass">Passphrase</label>
+          <button type="button" id="toggle-password" class="text-action" aria-controls="admin-pass" aria-pressed="false">Show</button>
+        </div>
+        <input id="admin-pass" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" id="account-login" class="account-login-button">Sign In to Command Center</button>
+    </form>
+    <div class="auth-divider"><span>OR</span></div>
+    <button id="google-login" class="google-button" type="button">
+      <span class="google-g" aria-hidden="true">G</span>
+      <span>Continue with Google</span>
+      <span class="google-arrow" aria-hidden="true">↗</span>
+    </button>
+    <p id="login-status" class="login-status" role="status" aria-live="polite">Use the authorised administrator account. Access is restricted to the approved account.</p>
+    <footer class="login-foot">
+      <span>RBAC · ADMIN ROLE</span>
+      <span>SECURE SUPABASE SESSION</span>
+    </footer>
+  </div>
+</section>
+<div id="admin-app" class="admin-shell" hidden>
+  <aside class="sidebar">
+    <a class="brand side-brand" href="https://ashmil-portfolio-six.vercel.app" target="_blank" rel="noopener noreferrer"><span class="brand-mark material-symbols-outlined" aria-hidden="true">deployed_code</span><span>ASHMIL <b>STUDIO</b></span></a>
+    <div class="workspace-label">COMMAND V2.4 <span class="live-dot"></span></div>
+    <nav class="side-nav" id="side-nav">
+      <button class="nav-item active" data-view="overview"><span class="material-symbols-outlined">dashboard</span> Overview</button>
+      <button class="nav-item" data-view="projects"><span class="material-symbols-outlined">folder_special</span> Portfolio Projects</button>
+      <button class="nav-item" data-view="media"><span class="material-symbols-outlined">perm_media</span> Media Library</button>
+      <button class="nav-item" data-view="content"><span class="material-symbols-outlined">edit_note</span> Content Management</button>
+      <button class="nav-item" data-view="skills"><span class="material-symbols-outlined">memory</span> Skills &amp; Technologies</button>
+      <button class="nav-item" data-view="achievements"><span class="material-symbols-outlined">workspace_premium</span> Achievements</button>
+      <button class="nav-item" data-view="messages"><span class="material-symbols-outlined">mail</span> Contact Messages</button>
+    </nav>
+    <div class="sidebar-bottom"><div class="sidebar-note"><span class="tiny-orbit">✳</span><strong>Made to evolve.</strong><p>A workspace for every next version.</p></div><button id="sign-out" class="signout">↩ Sign out</button></div>
+  </aside>
+  <main class="admin-main">
+    <header class="topbar"><div><span class="top-kicker">ASHMIL / PORTFOLIO COMMAND</span><h1 id="view-title">Executive overview</h1></div><div class="top-user"><span class="user-avatar" id="user-avatar">A</span><span><b id="user-name">Ashmil PT</b><small id="user-email">Signed in administrator</small></span><span class="secure-pill">● SECURE</span></div></header>
+    <div class="content-area">
+      <div id="notice" class="notice" hidden></div>
+      <section id="view-overview" class="view active">
+        <div class="welcome-row"><div><p class="eyebrow">YOUR STUDIO AT A GLANCE</p><h2>Good to see you, <em>Ashmil.</em></h2><p class="muted">A live view of the content connected to your public portfolio.</p></div><a class="soft-button" href="https://ashmil-portfolio-six.vercel.app" target="_blank" rel="noopener">View public site ↗</a></div>
+        <div class="stats-grid" id="stats-grid"><div class="stat-card"><span>PROJECTS</span><strong>—</strong><small>Loading live data</small></div><div class="stat-card"><span>MEDIA ASSETS</span><strong>—</strong><small>Loading live data</small></div><div class="stat-card"><span>SKILLS</span><strong>—</strong><small>Loading live data</small></div><div class="stat-card"><span>MESSAGES</span><strong>—</strong><small>Loading live data</small></div></div>
+        <div class="dashboard-grid"><article class="panel"><div class="panel-head"><div><span class="eyebrow">RECENTLY UPDATED</span><h3>Portfolio projects</h3></div><button class="mini-link" data-view="projects">Manage ↗</button></div><div id="recent-projects" class="simple-list"><p class="muted">Loading projects…</p></div></article><article class="panel accent-panel"><span class="eyebrow">PUBLISHING FLOW</span><h3>One edit.<br><em>Every screen.</em></h3><p>Updates saved in this workspace are stored in your shared CMS. Published content is then read by the public portfolio.</p><div class="flow-steps"><span>01 · EDIT</span><i>→</i><span>02 · SAVE</span><i>→</i><span>03 · LIVE</span></div></article></div>
+      </section>
+      <section id="view-projects" class="view"><div class="view-head"><div><p class="eyebrow">YOUR WORK, PRESENTED</p><h2>Projects</h2><p class="muted">Create, edit and publish portfolio projects.</p></div><button class="primary-button" id="add-project">＋ Add project</button></div><div id="projects-table" class="panel table-panel">Loading projects…</div></section>
+      <section id="view-media" class="view"><div class="view-head"><div><p class="eyebrow">ASSET LIBRARY</p><h2>Media library</h2><p class="muted">Manage media metadata and public asset links.</p></div><button class="primary-button" id="add-media">＋ Register media link</button></div><div class="storage-status"><article><span class="provider-icon">R2</span><div><b>Cloudflare R2</b><small id="r2-state">Not connected — credentials required</small></div><span class="pending-pill">SETUP PENDING</span></article><article><span class="provider-icon vimeo">V</span><div><b>Vimeo</b><small id="vimeo-state">Not connected — API access required</small></div><span class="pending-pill">SETUP PENDING</span></article></div><div id="media-table" class="panel table-panel">Loading media…</div><p class="footnote">File uploads are not enabled yet. R2 and Vimeo credentials must be configured server-side before binary uploads can be securely activated.</p></section>
+      <section id="view-content" class="view"><div class="view-head"><div><p class="eyebrow">THE PUBLIC VOICE</p><h2>Site content</h2><p class="muted">Edit the homepage copy shown on your portfolio.</p></div><button class="primary-button" id="save-content">Save content</button></div><div class="editor-grid"><article class="panel editor-panel"><span class="eyebrow">HOMEPAGE HERO</span><label>Eyebrow<input id="hero-eyebrow" maxlength="90"></label><label>Headline<input id="hero-headline" maxlength="180"></label><label>Introduction<textarea id="hero-intro" rows="3" maxlength="500"></textarea></label></article><article class="panel editor-panel"><span class="eyebrow">ABOUT SECTION</span><label>Title<input id="about-title" maxlength="160"></label><label>About text<textarea id="about-body" rows="7" maxlength="1600"></textarea></label></article><article class="panel editor-panel"><span class="eyebrow">CONTACT SECTION</span><label>Headline<input id="contact-headline" maxlength="160"></label><label>Introduction<textarea id="contact-intro" rows="3" maxlength="500"></textarea></label></article></div></section>
+      <section id="view-skills" class="view"><div class="view-head"><div><p class="eyebrow">YOUR TOOLKIT</p><h2>Skills &amp; capabilities</h2><p class="muted">Manage the capabilities displayed on the public site.</p></div><button class="primary-button" id="add-skill">＋ Add skill</button></div><div id="skills-table" class="panel table-panel">Loading skills…</div></section>
+      <section id="view-achievements" class="view"><div class="view-head"><div><p class="eyebrow">MILESTONES</p><h2>Achievements</h2><p class="muted">Manage awards and recognitions.</p></div><button class="primary-button" id="add-achievement">＋ Add achievement</button></div><div id="achievements-table" class="panel table-panel">Loading achievements…</div></section>
+      <section id="view-messages" class="view"><div class="view-head"><div><p class="eyebrow">INBOUND</p><h2>Contact messages</h2><p class="muted">Messages submitted from the public portfolio.</p></div><button class="soft-button" id="refresh-messages">Refresh ↻</button></div><div id="messages-table" class="panel table-panel">Loading messages…</div></section>
+    </div>
+    <footer class="admin-footer"><span>ASHMIL STUDIO CMS</span><span>SUPABASE AUTHENTICATED · LIVE DATA</span></footer>
+  </main>
+</div>
+<div id="modal" class="modal-backdrop" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">EDIT WORKSPACE</span><h2 id="modal-title">Add item</h2></div><button class="close-modal" id="close-modal" aria-label="Close">×</button></div><form id="modal-form"><div id="modal-fields" class="modal-fields"></div><div class="modal-actions"><button type="button" class="soft-button" id="cancel-modal">Cancel</button><button type="submit" class="primary-button">Save changes</button></div></form></div></div>
+</body></html>
