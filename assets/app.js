@@ -263,10 +263,8 @@
     if(error)notify('Could not update message: '+errText(error),true);else{await logAction('Updated contact message status','contact_message',id,{status:e.target.value});notify('Message status updated.');}
   });
   async function start(){
-    const loginButton=$('#google-login');
-    if(loginButton)loginButton.addEventListener('click',login);
     if(!window.supabase?.createClient||!cfg.supabaseUrl||!cfg.supabasePublishableKey||!allow){setLogin('Supabase configuration is missing. Check the project URL, publishable key and admin email.');return;}
-    db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce'}});
+    db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
     $('#sign-out').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#add-project').addEventListener('click',()=>openModal('project'));
     $('#add-code-snippet').addEventListener('click',()=>openModal('snippet'));
@@ -290,22 +288,33 @@
     db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
   }
   async function login(){
-    if(!db){setLogin('Sign-in is not ready yet. Refresh the page and try again.',true);return;}
     const button=$('#google-login');
+    if(!db){
+      setLogin('Dashboard is still connecting to Supabase. Wait a moment and try again.',true);
+      return;
+    }
     button.disabled=true;button.classList.add('loading');
-    setLogin('Connecting to Google securely…');
+    setLogin('Opening Google sign-in…');
     try{
-      const {data,error}=await db.auth.signInWithOAuth({
+      const {error}=await db.auth.signInWithOAuth({
         provider:'google',
-        options:{redirectTo:window.location.origin+'/',queryParams:{prompt:'select_account'},skipBrowserRedirect:true}
+        options:{
+          redirectTo:'https://ashmil-admin.vercel.app/',
+          queryParams:{prompt:'select_account'}
+        }
       });
       if(error)throw error;
-      if(!data?.url)throw new Error('Google sign-in URL was not returned. Check the Supabase Google provider settings.');
-      window.location.assign(data.url);
     }catch(error){
-      setLogin('Google sign-in could not start: '+errText(error),true);
+      setLogin('Google sign-in error: '+errText(error)+'. Check that Google provider is enabled in Supabase and its OAuth callback URL is configured.',true);
       button.disabled=false;button.classList.remove('loading');
     }
   }
-  document.addEventListener('DOMContentLoaded',start);
+  document.addEventListener('DOMContentLoaded',()=>{
+    const button=$('#google-login');
+    if(button)button.addEventListener('click',login);
+    start().catch(error=>{
+      console.error('Admin dashboard startup failed:',error);
+      setLogin('Dashboard could not initialise: '+errText(error),true);
+    });
+  });
 })();
