@@ -12,7 +12,7 @@
     document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
     const titles={overview:'Command Center',projects:'My Work',media:'Creative Studio',content:'Portfolio Editor',skills:'My Skills',achievements:'Milestones',messages:'Inbox',insights:'Visitor Insights',settings:'Site Settings',activity:'Activity Log',profile:'Admin Profile'};
     $('#view-title').textContent=titles[view]||'Workspace';
-    if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
+    if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
   }
   function showApp(user){
     currentUser=user; $('#login-screen').hidden=true; $('#admin-app').hidden=false;
@@ -151,10 +151,6 @@
   async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
   async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
   async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else{await logAction('Updated site settings','site_settings');notify('Site settings saved.');}}
-  async function loadInsights(){const host=$('#insights-panel');host.textContent='Loading analytics…';const {data,error}=await db.from('site_analytics').select('event_type,page_path,device_type,created_at').order('created_at',{ascending:false}).limit(200);if(error){host.textContent='Analytics unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.event_type)}</td><td>${esc(x.page_path)}</td><td>${esc(x.device_type||'unknown')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['EVENT','PAGE','DEVICE','TIME'],rows||'');}
-  async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
-  async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
-  async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else{await logAction('Updated site settings','site_settings');notify('Site settings saved.');}}
   const field=(label,name,value='',type='text',full=false,extra='')=>`<label class="${full?'full':''}">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
   const textarea=(label,name,value='',full=true,rows=3)=>`<label class="${full?'full':''}">${label}<textarea name="${name}" rows="${rows}">${esc(value)}</textarea></label>`;
   const select=(label,name,value,options,full=false)=>`<label class="${full?'full':''}">${label}<select name="${name}">${options.map(o=>`<option value="${esc(o[0])}" ${value===o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
@@ -176,9 +172,11 @@
     }
     $('#modal').dataset.type=type;
   }
-  function closeModal(){$('#modal').hidden=true;$('#modal-form').reset();editingId=null;modalType=null;}
+  function closeModal(){$('#modal').hidden=true;$('#modal-form').reset();$('#send-reply-email')?.remove();editingId=null;modalType=null;}
   async function saveModal(event){
-    event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget).entries());let table,payload;
+    event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget).entries());
+    if(modalType==='reply'){const body=(data.reply_body||'').trim();if(!body){notify('Write a reply before saving.',true);return;}const submit=$('#modal-form').querySelector('[type=submit]');submit.disabled=true;submit.textContent='Saving reply…';const {error}=await db.from('contact_messages').update({admin_reply:body,status:'read',replied_at:null,replied_by:currentUser?.id}).eq('id',editingId);submit.disabled=false;submit.textContent='Save reply';if(error){notify('Could not save reply: '+errText(error),true);return;}const href='mailto:'+encodeURIComponent(data.reply_to)+'?subject='+encodeURIComponent(data.reply_subject||'Re: Portfolio enquiry')+'&body='+encodeURIComponent(body+'\n\n— Ashmil PT');let link=$('#send-reply-email');if(!link){link=document.createElement('a');link.id='send-reply-email';link.className='primary-button';link.textContent='Open email app to send ↗';$('#modal-form .modal-actions').appendChild(link);}link.href=href;notify('Reply saved. Open your email app using the new button, then press Send.');await logAction('Prepared reply to contact message','contact_message',editingId);await loadMessages();return;}
+    let table,payload;
     if(modalType==='project'){table='projects';payload={slug:slugify(data.slug||data.title),title:data.title.trim(),category:data.category.trim()||null,project_url:data.project_url.trim()||null,short_description:data.short_description.trim()||null,description:{summary:data.description_text.trim()},cover_asset_id:data.cover_asset_id||null,technologies:data.technologies.split(',').map(x=>x.trim()).filter(Boolean),status:data.status,featured:data.featured==='true',sort_order:cache.projects?.find(x=>x.id===editingId)?.sort_order||0};}
     if(modalType==='skill'){table='skills';payload={name:data.name.trim(),category:data.category.trim(),icon_name:data.icon_name.trim()||null,sort_order:Number(data.sort_order)||0,description:data.description.trim()||null,is_visible:data.is_visible==='true'};}
     if(modalType==='achievement'){table='achievements';payload={title:data.title.trim(),issuer:data.issuer.trim()||null,awarded_on:data.awarded_on||null,credential_url:data.credential_url.trim()||null,description:data.description.trim()||null,status:data.status,sort_order:cache.achievements?.find(x=>x.id===editingId)?.sort_order||0};}
@@ -206,7 +204,7 @@
     const nav=e.target.closest('[data-view]');if(nav){switchView(nav.dataset.view);return;}
     const edit=e.target.closest('[data-edit]');if(edit){const rec=find(edit.dataset.edit,edit.dataset.id);if(rec)openModal(edit.dataset.edit,rec);return;}
     const del=e.target.closest('[data-delete]');if(del){deleteRecord(del.dataset.delete,del.dataset.id);return;}
-    const reply=e.target.closest('[data-reply-message]');if(reply){const m=cache.messages.find(x=>x.id===reply.dataset.replyMessage);if(m){const body=prompt('Write your reply to '+m.name+':',m.admin_reply||'');if(body===null)return;const subject='Re: '+(m.subject||'Portfolio enquiry');const href='mailto:'+encodeURIComponent(m.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body+'\n\n— Ashmil PT');window.location.href=href;db.from('contact_messages').update({admin_reply:body,status:'read',replied_at:null,replied_by:currentUser?.id}).eq('id',m.id).then(({error})=>{if(error)notify('Email draft opened, but reply text could not be saved: '+errText(error),true);else{notify('Email draft opened. Press Send in your email app; reply text is saved here.');loadMessages();}});}return;}
+      const reply=e.target.closest('[data-reply-message]');if(reply){const m=cache.messages.find(x=>x.id===reply.dataset.replyMessage);if(!m)return;modalType='reply';editingId=m.id;$('#modal-title').textContent='Reply to '+m.name;$('#modal-fields').innerHTML=field('To','reply_to',m.email,'email',true,'readonly')+field('Subject','reply_subject','Re: '+(m.subject||'Portfolio enquiry'),'text',true,'readonly')+textarea('Your reply','reply_body',m.admin_reply||'',true,7);$('#modal').hidden=false;$('#modal-form .modal-actions [type=submit]').textContent='Save reply';return;}
   });
   document.addEventListener('change',async e=>{
     const id=e.target.dataset.messageStatus;if(!id)return;
@@ -230,12 +228,6 @@
     $('#upload-zone').addEventListener('dragleave',e=>e.currentTarget.classList.remove('dragging'));
     $('#upload-zone').addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragging');uploadFiles(Array.from(e.dataTransfer.files||[]));});
     $('#refresh-insights').addEventListener('click',loadInsights);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
-    $('#choose-upload').addEventListener('click',()=>$('#media-upload-input').click());
-    $('#media-upload-input').addEventListener('change',e=>uploadFiles(Array.from(e.target.files||[])));
-    $('#upload-zone').addEventListener('dragover',e=>{e.preventDefault();e.currentTarget.classList.add('dragging');});
-    $('#upload-zone').addEventListener('dragleave',e=>e.currentTarget.classList.remove('dragging'));
-    $('#upload-zone').addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragging');uploadFiles(Array.from(e.dataTransfer.files||[]));});
-    $('#refresh-insights').addEventListener('click',loadInsights);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#save-content').addEventListener('click',saveContent);
     $('#refresh-messages').addEventListener('click',loadMessages);
     $('#close-modal').addEventListener('click',closeModal);$('#cancel-modal').addEventListener('click',closeModal);
@@ -244,7 +236,6 @@
     if(error)setLogin('Could not read your sign-in session: '+errText(error),true);
     if(session)await acceptSession(session);
     db.auth.onAuthStateChange((_event,newSession)=>{setTimeout(()=>acceptSession(newSession),0);});
-    db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
     db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
   }
   async function accountLogin(event){
