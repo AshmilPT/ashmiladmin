@@ -1,5 +1,6 @@
 (() => {
   const cfg=window.APP_CONFIG||{};
+  const allow=String(cfg.adminEmail||'').trim().toLowerCase();
   const $=s=>document.querySelector(s);
   let db=null, currentUser=null, editingId=null, modalType=null, cache={};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -172,7 +173,7 @@
     const form=$('#modal-fields');
     if(type==='snippet'){
       $('#modal-title').textContent=editingId?'Edit code snippet':'Add code snippet';
-      form.innerHTML=field('Snippet title','title',record.title||'', 'text',true)+'<label class="full">Category<input value="Robotics &amp; IoT" disabled><input type="hidden" name="category" value="robotics"></label>'+field('Language','lang',record.lang||'C++ / Arduino','text',true)+textarea('Code','code',record.code||'',true,12);
+      form.innerHTML=field('Snippet title','title',record.title||'', 'text',true)+'<label class="full">Category<input value="Robotics &amp; IoT" disabled><input type="hidden" name="category" value="robotics"></label>'+field('Linked project ID','projectId',record.projectId||'','text',true,'placeholder="e.g. smart-accident-detection"')+field('Language','lang',record.lang||'C++ / Arduino','text',true)+'<label class="full">Downloadable source file (optional)<input type="file" name="download_file" accept=".ino,.cpp,.c,.h,.hpp,.py,.js,.html,.css,.txt,.zip, text/plain, application/zip"><small>'+(record.download_name?'Current file: '+esc(record.download_name):'Upload a source file so visitors can download it from the project and Code sections.')+'</small></label>'+textarea('Code preview (shown in Code section)','code',record.code||'',true,12);
     }
     if(type==='project'){
       $('#modal-title').textContent=editingId?'Edit project':'Add project';
@@ -197,7 +198,21 @@
       const title=(data.title||'').trim(),lang=(data.lang||'').trim(),code=String(data.code||'');
       if(!title||!lang||!code.trim()){notify('Title, language and code are required.',true);return;}
       const items=[...(cache.codeSnippets||[])].filter(x=>x.category==='robotics');
-      const item={id:editingId||('snippet-'+crypto.randomUUID()),title,category:'robotics',lang,code};
+      const previous=items.find(x=>x.id===editingId)||{};
+      let download_url=previous.download_url||'',download_name=previous.download_name||'';
+      const sourceFile=data.download_file instanceof File&&data.download_file.size?data.download_file:null;
+      if(sourceFile){
+        const allowed=/\.(ino|cpp|c|h|hpp|py|js|html|css|txt|zip)$/i.test(sourceFile.name);
+        if(!allowed||sourceFile.size>10*1024*1024){notify('Use a source file (.ino, .cpp, .h, .py, .js, .html, .css, .txt or .zip) up to 10 MB.',true);return;}
+        const safeName=sourceFile.name.replace(/[^a-zA-Z0-9._-]/g,'-');
+        const storagePath='code-library/'+crypto.randomUUID()+'-'+safeName;
+        const {error:uploadError}=await db.storage.from('portfolio-media').upload(storagePath,sourceFile,{cacheControl:'3600',upsert:false,contentType:sourceFile.type||'application/octet-stream'});
+        if(uploadError){notify('Code file upload failed: '+errText(uploadError),true);return;}
+        const {data:publicFile}=db.storage.from('portfolio-media').getPublicUrl(storagePath);
+        download_url=publicFile?.publicUrl||'';download_name=sourceFile.name;
+        if(!download_url){notify('Uploaded file URL could not be created.',true);return;}
+      }
+      const item={id:editingId||('snippet-'+crypto.randomUUID()),title,category:'robotics',projectId:String(data.projectId||previous.projectId||'').trim(),lang,code,download_url,download_name};
       const index=items.findIndex(x=>x.id===item.id);if(index>=0)items[index]=item;else items.unshift(item);
       const submit=$('#modal-form').querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Publishing…';
       const ok=await saveCodeSnippets(items);submit.disabled=false;submit.textContent='Save changes';
@@ -247,9 +262,10 @@
     if(error)notify('Could not update message: '+errText(error),true);else{await logAction('Updated contact message status','contact_message',id,{status:e.target.value});notify('Message status updated.');}
   });
   async function start(){
-    if(!window.supabase?.createClient||!cfg.supabaseUrl||!cfg.supabasePublishableKey){setLogin('Supabase configuration is missing.');return;}
+    const loginButton=$('#google-login');
+    if(loginButton)loginButton.addEventListener('click',login);
+    if(!window.supabase?.createClient||!cfg.supabaseUrl||!cfg.supabasePublishableKey||!allow){setLogin('Supabase configuration is missing. Check the project URL, publishable key and admin email.');return;}
     db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce'}});
-    $('#google-login').addEventListener('click',login);
     $('#sign-out').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#add-project').addEventListener('click',()=>openModal('project'));
     $('#add-code-snippet').addEventListener('click',()=>openModal('snippet'));
@@ -273,9 +289,22 @@
     db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
   }
   async function login(){
-    setLogin('Opening Google sign-in…');
-    const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin,queryParams:{prompt:'select_account'}}});
-    if(error)setLogin(errText(error),true);
+    if(!db){setLogin('Sign-in is not ready yet. Refresh the page and try again.',true);return;}
+    const button=$('#google-login');
+    button.disabled=true;button.classList.add('loading');
+    setLogin('Connecting to Google securely…');
+    try{
+      const {data,error}=await db.auth.signInWithOAuth({
+        provider:'google',
+        options:{redirectTo:window.location.origin+'/',queryParams:{prompt:'select_account'},skipBrowserRedirect:true}
+      });
+      if(error)throw error;
+      if(!data?.url)throw new Error('Google sign-in URL was not returned. Check the Supabase Google provider settings.');
+      window.location.assign(data.url);
+    }catch(error){
+      setLogin('Google sign-in could not start: '+errText(error),true);
+      button.disabled=false;button.classList.remove('loading');
+    }
   }
   document.addEventListener('DOMContentLoaded',start);
 })();
