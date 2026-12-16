@@ -1,5 +1,5 @@
 (() => {
-  const cfg=window.APP_CONFIG||{}, allow=String(cfg.adminEmail||'').toLowerCase();
+  const cfg=window.APP_CONFIG||{};
   const $=s=>document.querySelector(s);
   let db=null, currentUser=null, editingId=null, modalType=null, cache={};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -214,8 +214,6 @@
   async function start(){
     if(!window.supabase?.createClient||!cfg.supabaseUrl||!cfg.supabasePublishableKey){setLogin('Supabase configuration is missing.');return;}
     db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce'}});
-    $('#account-login-form').addEventListener('submit',accountLogin);
-    $('#toggle-password').addEventListener('click',togglePassword);
     $('#google-login').addEventListener('click',login);
     $('#sign-out').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#add-project').addEventListener('click',()=>openModal('project'));
@@ -237,29 +235,6 @@
     if(session)await acceptSession(session);
     db.auth.onAuthStateChange((_event,newSession)=>{setTimeout(()=>acceptSession(newSession),0);});
     db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
-  }
-  async function accountLogin(event){
-    event.preventDefault();
-    const email=$('#admin-email').value.trim().toLowerCase();
-    const password=$('#admin-pass').value;
-    const button=$('#account-login');
-    if(!email||!password){setLogin('Enter your administrator email and password.',true);return;}
-    if(allow&&email!==allow){setLogin('Access denied. This email is not authorised for the admin workspace.',true);return;}
-    button.disabled=true;button.textContent='Authenticating…';
-    setLogin('Checking your administrator account…');
-    try{
-      const {data,error}=await db.auth.signInWithPassword({email,password});
-      if(error){setLogin(errText(error),true);return;}
-      await acceptSession(data.session);
-    }catch(error){setLogin(errText(error),true);}
-    finally{button.disabled=false;button.textContent='Sign In to Command Center';}
-  }
-  function togglePassword(){
-    const input=$('#admin-pass'),button=$('#toggle-password');
-    const reveal=input.type==='password';
-    input.type=reveal?'text':'password';
-    button.textContent=reveal?'Hide':'Show';
-    button.setAttribute('aria-pressed',String(reveal));
   }
   async function login(){
     setLogin('Opening Google sign-in…');
