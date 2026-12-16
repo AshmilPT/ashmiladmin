@@ -1,158 +1,113 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#151312">
-  <title>Admin Sign In — Atelier Studio</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config" data-stitch-original-src="4ea0dd93ae9df497===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
-globalThis.tailwind = globalThis.tailwind || {};
-globalThis.tailwind.config = {
-  darkMode: 'class',
-  theme: {
-    extend: {
-      colors: {
-        'primary': '#FFB4A1',
-        'on-primary': '#5D1805',
-        'primary-container': '#E07A5F',
-        'on-primary-container': '#5B1604',
-        'secondary': '#9FD1B8',
-        'on-secondary': '#023826',
-        'secondary-container': '#1F4F3C',
-        'on-secondary-container': '#8EC0A7',
-        'tertiary': '#5EDBC1',
-        'on-tertiary': '#00382F',
-        'tertiary-container': '#19A992',
-        'on-tertiary-container': '#00362D',
-        'error': '#FFB4AB',
-        'on-error': '#690005',
-        'error-container': '#93000A',
-        'on-error-container': '#FFDAD6',
-        'warning': '#FBBB49',
-        'on-warning': '#432C00',
-        'warning-container': '#604100',
-        'on-warning-container': '#FFDEAC',
-        'info': '#94CCFF',
-        'on-info': '#003352',
-        'info-container': '#004B74',
-        'on-info-container': '#CDE5FF',
-        'background': '#151312',
-        'on-background': '#E8E1DF',
-        'surface': '#151312',
-        'surface-dim': '#151312',
-        'surface-bright': '#3B3937',
-        'surface-container-lowest': '#100E0D',
-        'surface-container-low': '#1D1B1A',
-        'surface-container': '#211F1E',
-        'surface-container-high': '#2C2928',
-        'surface-container-highest': '#373433',
-        'on-surface': '#E8E1DF',
-        'surface-variant': '#55423E',
-        'on-surface-variant': '#DBC1BA',
-        'outline': '#A38B86',
-        'outline-variant': '#55423E',
-        'inverse-surface': '#E8E1DF',
-        'inverse-on-surface': '#33302F',
-        'inverse-primary': '#9A442D',
-        'shadow': '#000000',
-        'scrim': '#000000',
-      },
-      borderRadius: {
-        'xs': '4px',
-        'sm': '6px',
-        'DEFAULT': '8px',
-        'md': '10px',
-        'lg': '12px',
-        'xl': '16px',
-        'full': '9999px',
-      },
-      spacing: {
-        'gutter-xs': '4px',
-        'gutter-sm': '8px',
-        'gutter-md': '12px',
-        'gutter-lg': '16px',
-        'gutter-xl': '24px',
-        'section': '32px',
-        'page-margin': '24px',
-      },
-      fontFamily: {
-        'display': ['"Red Hat Display"', 'sans-serif'],
-        'headline': ['"Red Hat Display"', 'sans-serif'],
-        'title': ['"Commissioner"', 'sans-serif'],
-        'body': ['"Commissioner"', 'sans-serif'],
-        'label': ['"Commissioner"', 'sans-serif'],
-        'mono': ['"Spline Sans Mono"', 'monospace'],
-      },
-      fontSize: {
-        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '600' }],
-        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
-        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '600' }],
-        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
-        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
-        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
-        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
-        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
-        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
-        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
-        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '500' }],
-        'mono-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '500' }],
-        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
-        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.1px', fontWeight: '400' }],
-      },
-      transitionDuration: {
-        'state-change': '120ms',
-        'surface-enter': '220ms',
-        'surface-exit': '150ms',
-      },
-      transitionDelay: {
-        'state-change': '0ms',
-        'surface-enter': '0ms',
-        'surface-exit': '0ms',
-      },
-      transitionTimingFunction: {
-        'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
-        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
-      },
-    },
-  },
-};
-if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
-</script>
-  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@400;500&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
-  <style>
-    .material-symbols-outlined,.material-symbols-rounded,.material-symbols-sharp,.material-icons{display:inline-block;width:1em;height:1em;line-height:1!important;box-sizing:content-box;overflow:hidden;white-space:nowrap;direction:ltr;vertical-align:middle}
-    .auth-spotlight{background-image:radial-gradient(50% 50% at 50% 25%,rgba(224,122,95,.1) 0%,rgba(21,19,18,0) 70%)}
-  </style>
-  <script src="/config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script defer src="/assets/atelier-admin.js"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090812">
+<title>Ashmil Studio — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;600;700&family=Commissioner:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<script defer src="config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<script defer src="assets/app.js"></script>
 </head>
-<body class="bg-surface text-on-surface font-body antialiased auth-spotlight">
-  <main class="min-h-screen w-full flex items-center justify-center p-gutter-xl">
-    <section class="w-full max-w-md bg-surface-container-low border border-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-xl">
-      <header class="flex flex-col gap-gutter-md">
-        <div class="flex items-center justify-between">
-          <a href="https://ashmil-portfolio-six.vercel.app" class="flex items-center gap-gutter-md">
-            <div class="w-9 h-9 rounded-sm bg-primary-container text-on-primary-container flex items-center justify-center"><span class="material-symbols-outlined text-title-lg" aria-hidden="true">deployed_code</span></div>
-            <span class="font-headline text-headline-sm text-on-surface">Atelier Studio</span>
-          </a>
-          <span class="px-gutter-sm py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm">PROTECTED</span>
+<body class="admin-body">
+<div class="noise"></div>
+<section id="login-screen" class="login-screen auth-spotlight">
+  <div class="login-card">
+    <header class="login-header">
+      <div class="login-brand-row">
+        <a class="brand login-brand" href="https://ashmil-portfolio-six.vercel.app" target="_blank" rel="noopener noreferrer">
+          <span class="brand-mark material-symbols-outlined" aria-hidden="true">deployed_code</span>
+          <span>ASHMIL <b>STUDIO</b></span>
+        </a>
+        <span class="protected"><span></span> PROTECTED</span>
+      </div>
+      <div class="login-heading">
+        <h1>Administrator Sign In</h1>
+        <p>Authenticate with your administrator account to access your private portfolio command center.</p>
+      </div>
+    </header>
+
+    <form id="account-login-form" class="auth-form">
+      <div class="auth-field">
+        <label for="admin-email">Administrator Email</label>
+        <input id="admin-email" name="email" type="email" autocomplete="username" placeholder="Enter your admin email" required>
+      </div>
+      <div class="auth-field">
+        <div class="field-label-row">
+          <label for="admin-pass">Passphrase</label>
+          <button type="button" id="toggle-password" class="text-action" aria-controls="admin-pass" aria-pressed="false">Show</button>
         </div>
-        <div class="flex flex-col gap-gutter-xs">
-          <h1 class="font-headline text-headline-md text-on-surface">Administrator Sign In</h1>
-          <p class="font-body text-body-sm text-on-surface-variant">Authenticate to access your private portfolio command center and media library.</p>
-        </div>
-      </header>
-      <form id="admin-login-form" class="flex flex-col gap-gutter-lg">
-        <div class="flex flex-col gap-gutter-xs"><label for="admin-email" class="font-label text-label-md text-on-surface">Administrator Email</label><input id="admin-email" name="email" type="email" autocomplete="username" required placeholder="Enter your admin email" class="rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface focus:border-primary focus:ring-primary font-body text-body-md"></div>
-        <div class="flex flex-col gap-gutter-xs"><div class="flex items-center justify-between"><label for="admin-pass" class="font-label text-label-md text-on-surface">Passphrase</label><button type="button" id="toggle-pass" class="font-label text-label-sm text-primary hover:underline">Show</button></div><input id="admin-pass" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" class="rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface focus:border-primary focus:ring-primary font-mono text-mono-md"></div>
-        <button type="submit" id="login-submit" class="w-full py-gutter-sm px-gutter-lg rounded-sm bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary font-label text-label-lg transition-colors duration-state-change">Sign In to Command Center</button>
-      </form>
-      <div class="flex items-center gap-gutter-md text-outline font-mono text-mono-sm"><span class="h-px bg-outline-variant flex-1"></span>OR<span class="h-px bg-outline-variant flex-1"></span></div>
-      <button type="button" id="google-login" class="w-full py-gutter-sm px-gutter-lg rounded-sm border border-outline-variant bg-surface-container text-on-surface font-label text-label-lg hover:bg-surface-container-high transition-colors duration-state-change">Continue with Google ↗</button>
-      <p id="login-status" role="status" aria-live="polite" class="font-body text-body-sm text-on-surface-variant">Use your administrator account. Access is checked securely before the workspace opens.</p>
-      <footer class="pt-gutter-md border-t border-outline-variant flex items-center justify-between"><span class="font-mono text-mono-sm text-outline">RBAC · ADMIN ROLE</span><span class="font-mono text-mono-sm text-outline">SECURE SESSION</span></footer>
-    </section>
+        <input id="admin-pass" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+      </div>
+      <button type="submit" id="account-login" class="account-login-button">Sign In to Command Center</button>
+    </form>
+
+    <div class="auth-divider"><span>OR</span></div>
+    <button id="google-login" class="google-button" type="button">
+      <span class="google-g" aria-hidden="true">G</span>
+      <span>Continue with Google</span>
+      <span class="google-arrow" aria-hidden="true">↗</span>
+    </button>
+    <p id="login-status" class="login-status" role="status" aria-live="polite">Use the authorised administrator account. Access is restricted to the approved account.</p>
+
+    <footer class="login-foot">
+      <span>RBAC · ADMIN ROLE</span>
+      <span>SECURE SUPABASE SESSION</span>
+    </footer>
+  </div>
+</section>
+
+<div id="admin-app" class="admin-shell" hidden>
+  <aside class="sidebar">
+    <a class="brand side-brand" href="https://ashmil-portfolio-six.vercel.app" target="_blank" rel="noopener noreferrer"><span class="brand-mark material-symbols-outlined" aria-hidden="true">deployed_code</span><span>ASHMIL <b>STUDIO</b></span></a>
+    <div class="workspace-label">COMMAND V2.4 <span class="live-dot"></span></div>
+    <nav class="side-nav" id="side-nav">
+      <button class="nav-item active" data-view="overview"><span class="material-symbols-outlined">dashboard</span> Command Center</button>
+      <button class="nav-item" data-view="projects"><span class="material-symbols-outlined">folder_special</span> My Work</button>
+      <button class="nav-item" data-view="media"><span class="material-symbols-outlined">perm_media</span> Creative Studio</button>
+      <button class="nav-item" data-view="content"><span class="material-symbols-outlined">edit_note</span> Portfolio Editor</button>
+      <button class="nav-item" data-view="skills"><span class="material-symbols-outlined">memory</span> My Skills</button>
+      <button class="nav-item" data-view="achievements"><span class="material-symbols-outlined">workspace_premium</span> Milestones</button>
+      <button class="nav-item" data-view="messages"><span class="material-symbols-outlined">mail</span> Inbox</button>
+      <button class="nav-item" data-view="insights"><span class="material-symbols-outlined">monitoring</span> Visitor Insights</button>
+      <button class="nav-item" data-view="settings"><span class="material-symbols-outlined">tune</span> Site Settings</button>
+      <button class="nav-item" data-view="activity"><span class="material-symbols-outlined">history</span> Activity Log</button>
+      <button class="nav-item" data-view="profile"><span class="material-symbols-outlined">account_circle</span> Admin Profile</button>
+      <button class="nav-item" data-view="insights"><span class="material-symbols-outlined">monitoring</span> Visitor Insights</button>
+      <button class="nav-item" data-view="settings"><span class="material-symbols-outlined">tune</span> Site Settings</button>
+      <button class="nav-item" data-view="activity"><span class="material-symbols-outlined">history</span> Activity Log</button>
+      <button class="nav-item" data-view="profile"><span class="material-symbols-outlined">account_circle</span> Admin Profile</button>
+    </nav>
+    <div class="sidebar-bottom"><div class="sidebar-note"><span class="tiny-orbit">✳</span><strong>Made to evolve.</strong><p>A workspace for every next version.</p></div><button id="sign-out" class="signout">↩ Sign out</button></div>
+  </aside>
+  <main class="admin-main">
+    <header class="topbar"><div><span class="top-kicker">ASHMIL / PORTFOLIO COMMAND</span><h1 id="view-title">Executive overview</h1></div><div class="top-user"><span class="user-avatar" id="user-avatar">A</span><span><b id="user-name">Ashmil PT</b><small id="user-email">ashmilpt3@gmail.com</small></span><span class="secure-pill">● SECURE</span></div></header>
+    <div class="content-area">
+      <div id="notice" class="notice" hidden></div>
+      <section id="view-overview" class="view active">
+        <div class="welcome-row"><div><p class="eyebrow">YOUR STUDIO AT A GLANCE</p><h2>Good to see you, <em>Ashmil.</em></h2><p class="muted">A live view of the content connected to your public portfolio.</p></div><a class="soft-button" href="https://ashmil-portfolio-six.vercel.app" target="_blank" rel="noopener">View public site ↗</a></div>
+        <div class="stats-grid" id="stats-grid"><div class="stat-card"><span>PROJECTS</span><strong>—</strong><small>Loading live data</small></div><div class="stat-card"><span>MEDIA ASSETS</span><strong>—</strong><small>Loading live data</small></div><div class="stat-card"><span>SKILLS</span><strong>—</strong><small>Loading live data</small></div><div class="stat-card"><span>MESSAGES</span><strong>—</strong><small>Loading live data</small></div></div>
+        <div class="dashboard-grid"><article class="panel"><div class="panel-head"><div><span class="eyebrow">RECENTLY UPDATED</span><h3>Portfolio projects</h3></div><button class="mini-link" data-view="projects">Manage ↗</button></div><div id="recent-projects" class="simple-list"><p class="muted">Loading projects…</p></div></article><article class="panel accent-panel"><span class="eyebrow">PUBLISHING FLOW</span><h3>One edit.<br><em>Every screen.</em></h3><p>Updates saved in this workspace are stored in your shared CMS. Published content is then read by the public portfolio.</p><div class="flow-steps"><span>01 · EDIT</span><i>→</i><span>02 · SAVE</span><i>→</i><span>03 · LIVE</span></div></article></div>
+      </section>
+      <section id="view-projects" class="view"><div class="view-head"><div><p class="eyebrow">YOUR WORK, PRESENTED</p><h2>Projects</h2><p class="muted">Create, edit and publish portfolio projects.</p></div><button class="primary-button" id="add-project">＋ Add project</button></div><div id="projects-table" class="panel table-panel">Loading projects…</div></section>
+      <section id="view-media" class="view"><div class="view-head"><div><p class="eyebrow">ASSET LIBRARY</p><h2>Media library</h2><p class="muted">Manage media metadata and public asset links.</p></div><button class="primary-button" id="add-media">＋ Register media link</button></div><div class="upload-zone" id="upload-zone"><input id="media-upload-input" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf" multiple hidden><div class="upload-icon">⇧</div><div><b>Drop photos, videos or documents here</b><small>or choose files · up to 100 MB each · JPG, PNG, WEBP, MP4, WEBM, PDF</small></div><button class="primary-button" id="choose-upload" type="button">＋ Upload files</button><div id="upload-progress" class="upload-progress" hidden></div></div><div id="media-table" class="panel table-panel">Loading media…</div></section>
+      <section id="view-content" class="view"><div class="view-head"><div><p class="eyebrow">THE PUBLIC VOICE</p><h2>Site content</h2><p class="muted">Edit the homepage copy shown on your portfolio.</p></div><button class="primary-button" id="save-content">Save content</button></div><div class="editor-grid"><article class="panel editor-panel"><span class="eyebrow">HOMEPAGE HERO</span><label>Eyebrow<input id="hero-eyebrow" maxlength="90"></label><label>Headline<input id="hero-headline" maxlength="180"></label><label>Introduction<textarea id="hero-intro" rows="3" maxlength="500"></textarea></label></article><article class="panel editor-panel"><span class="eyebrow">ABOUT SECTION</span><label>Title<input id="about-title" maxlength="160"></label><label>About text<textarea id="about-body" rows="7" maxlength="1600"></textarea></label></article><article class="panel editor-panel"><span class="eyebrow">CONTACT SECTION</span><label>Headline<input id="contact-headline" maxlength="160"></label><label>Introduction<textarea id="contact-intro" rows="3" maxlength="500"></textarea></label></article></div></section>
+      <section id="view-skills" class="view"><div class="view-head"><div><p class="eyebrow">YOUR TOOLKIT</p><h2>Skills & capabilities</h2><p class="muted">Manage the capabilities displayed on the public site.</p></div><button class="primary-button" id="add-skill">＋ Add skill</button></div><div id="skills-table" class="panel table-panel">Loading skills…</div></section>
+      <section id="view-achievements" class="view"><div class="view-head"><div><p class="eyebrow">MILESTONES</p><h2>Achievements</h2><p class="muted">Manage awards and recognitions.</p></div><button class="primary-button" id="add-achievement">＋ Add achievement</button></div><div id="achievements-table" class="panel table-panel">Loading achievements…</div></section>
+      <section id="view-messages" class="view"><div class="view-head"><div><p class="eyebrow">INBOUND</p><h2>Contact messages</h2><p class="muted">Messages submitted from the public portfolio.</p></div><button class="soft-button" id="refresh-messages">Refresh ↻</button></div><div id="messages-table" class="panel table-panel">Loading messages…</div></section>
+      <section id="view-insights" class="view"><div class="view-head"><div><p class="eyebrow">REAL VISITOR DATA</p><h2>Visitor Insights</h2><p class="muted">Analytics events recorded by the public portfolio.</p></div><button class="soft-button" id="refresh-insights">Refresh ↻</button></div><div id="insights-panel" class="panel table-panel">Loading analytics…</div></section>
+      <section id="view-settings" class="view"><div class="view-head"><div><p class="eyebrow">PORTFOLIO CONFIGURATION</p><h2>Site Settings</h2><p class="muted">Manage public contact and social links.</p></div><button class="primary-button" id="save-settings">Save settings</button></div><div class="editor-grid"><article class="panel editor-panel"><span class="eyebrow">CONTACT</span><label>Public email<input id="setting-email" type="email"></label><label>Instagram URL<input id="setting-instagram" type="url"></label><label>GitHub URL<input id="setting-github" type="url"></label></article><article class="panel editor-panel"><span class="eyebrow">PUBLISHING</span><p class="muted">Changes are stored in Supabase. Draft content stays private until published.</p><div class="flow-steps"><span>EDIT</span><i>→</i><span>SAVE</span><i>→</i><span>PUBLISH</span></div></article></div></section>
+      <section id="view-activity" class="view"><div class="view-head"><div><p class="eyebrow">AUDIT TRAIL</p><h2>Activity Log</h2><p class="muted">Recent administrative actions.</p></div></div><div id="activity-panel" class="panel table-panel">Loading activity…</div></section>
+      <section id="view-profile" class="view"><div class="view-head"><div><p class="eyebrow">SECURE WORKSPACE</p><h2>Admin Profile</h2><p class="muted">Your signed-in administrator identity.</p></div></div><div class="panel editor-panel"><h3 id="profile-name">Ashmil PT</h3><p id="profile-email" class="muted"></p><p class="muted">Administrator access is enforced by Supabase authentication and database row-level security.</p><button id="profile-signout" class="soft-button" type="button">Sign out</button></div></section>
+      <section id="view-insights" class="view"><div class="view-head"><div><p class="eyebrow">REAL VISITOR DATA</p><h2>Visitor Insights</h2><p class="muted">Analytics events recorded by the public portfolio.</p></div><button class="soft-button" id="refresh-insights">Refresh ↻</button></div><div id="insights-panel" class="panel table-panel">Loading analytics…</div></section>
+      <section id="view-settings" class="view"><div class="view-head"><div><p class="eyebrow">PORTFOLIO CONFIGURATION</p><h2>Site Settings</h2><p class="muted">Manage public contact and social links.</p></div><button class="primary-button" id="save-settings">Save settings</button></div><div class="editor-grid"><article class="panel editor-panel"><span class="eyebrow">CONTACT</span><label>Public email<input id="setting-email" type="email"></label><label>Instagram URL<input id="setting-instagram" type="url"></label><label>GitHub URL<input id="setting-github" type="url"></label></article><article class="panel editor-panel"><span class="eyebrow">PUBLISHING</span><p class="muted">Changes are stored in Supabase. Draft content stays private until published.</p><div class="flow-steps"><span>EDIT</span><i>→</i><span>SAVE</span><i>→</i><span>PUBLISH</span></div></article></div></section>
+      <section id="view-activity" class="view"><div class="view-head"><div><p class="eyebrow">AUDIT TRAIL</p><h2>Activity Log</h2><p class="muted">Recent administrative actions.</p></div></div><div id="activity-panel" class="panel table-panel">Loading activity…</div></section>
+      <section id="view-profile" class="view"><div class="view-head"><div><p class="eyebrow">SECURE WORKSPACE</p><h2>Admin Profile</h2><p class="muted">Your signed-in administrator identity.</p></div></div><div class="panel editor-panel"><h3 id="profile-name">Ashmil PT</h3><p id="profile-email" class="muted"></p><p class="muted">Administrator access is enforced by Supabase authentication and database row-level security.</p><button id="profile-signout" class="soft-button" type="button">Sign out</button></div></section>
+    </div>
+    <footer class="admin-footer"><span>ASHMIL STUDIO CMS</span><span>SUPABASE AUTHENTICATED · LIVE DATA</span></footer>
   </main>
-</body>
-</html>
+</div>
+<div id="modal" class="modal-backdrop" hidden><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><span class="eyebrow">EDIT WORKSPACE</span><h2 id="modal-title">Add item</h2></div><button class="close-modal" id="close-modal" aria-label="Close">×</button></div><form id="modal-form"><div id="modal-fields" class="modal-fields"></div><div class="modal-actions"><button type="button" class="soft-button" id="cancel-modal">Cancel</button><button type="submit" class="primary-button">Save changes</button></div></form></div></div>
+</body></html>
