@@ -10,9 +10,9 @@
   function switchView(view){
     document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));
     document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
-    const titles={overview:'Command Center',projects:'My Work',media:'Creative Studio',content:'Portfolio Editor',skills:'My Skills',achievements:'Milestones',messages:'Inbox',insights:'Visitor Insights',settings:'Site Settings',activity:'Activity Log',profile:'Admin Profile'};
+    const titles={overview:'Command Center',projects:'My Work',media:'Creative Studio',content:'Portfolio Editor',skills:'My Skills',achievements:'Milestones',messages:'Inbox',insights:'Visitor Insights',settings:'Site Settings',activity:'Activity Log',code:'Code Library',profile:'Admin Profile'};
     $('#view-title').textContent=titles[view]||'Workspace';
-    if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
+    if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='code')loadCodeSnippets(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
   }
   function showApp(user){
     currentUser=user; $('#login-screen').hidden=true; $('#admin-app').hidden=false;
@@ -149,6 +149,19 @@
   }
   async function loadInsights(){const host=$('#insights-panel');host.textContent='Loading analytics…';const {data,error}=await db.from('site_analytics').select('event_type,page_path,device_type,created_at').order('created_at',{ascending:false}).limit(200);if(error){host.textContent='Analytics unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.event_type)}</td><td>${esc(x.page_path)}</td><td>${esc(x.device_type||'unknown')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['EVENT','PAGE','DEVICE','TIME'],rows||'');}
   async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
+  async function loadCodeSnippets(){
+    const host=$('#code-snippets-table');host.textContent='Loading code snippets…';
+    const {data,error}=await db.from('site_settings').select('value').eq('key','code_snippets').maybeSingle();
+    if(error){host.textContent='Could not load code snippets: '+errText(error);return;}
+    cache.codeSnippets=Array.isArray(data?.value?.items)?data.value.items:[];
+    const rows=cache.codeSnippets.map(x=>'<tr><td><b>'+esc(x.title)+'</b><small>'+esc(x.category||'')+'</small></td><td>'+esc(x.lang)+'</td><td><div class="table-actions"><button data-edit="snippet" data-id="'+esc(x.id)+'">Edit</button><button data-delete="snippet" data-id="'+esc(x.id)+'">Delete</button></div></td></tr>').join('');
+    host.innerHTML=table(['SNIPPET','LANGUAGE','ACTIONS'],rows||'');
+  }
+  async function saveCodeSnippets(items){
+    const {error}=await db.from('site_settings').upsert({key:'code_snippets',value:{items},is_public:true,description:'Code snippets displayed in the public portfolio'},{onConflict:'key'});
+    if(error){notify('Code library save failed: '+errText(error),true);return false;}
+    cache.codeSnippets=items;await logAction('Updated public code library','site_settings');notify('Code library published.');return true;
+  }
   async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
   async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else{await logAction('Updated site settings','site_settings');notify('Site settings saved.');}}
   const field=(label,name,value='',type='text',full=false,extra='')=>`<label class="${full?'full':''}">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
@@ -157,6 +170,10 @@
   function openModal(type,record={}){
     modalType=type;editingId=record.id||null;$('#modal').hidden=false;
     const form=$('#modal-fields');
+    if(type==='snippet'){
+      $('#modal-title').textContent=editingId?'Edit code snippet':'Add code snippet';
+      form.innerHTML=field('Snippet title','title',record.title||'', 'text',true)+select('Category','category',record.category||'robotics',[['robotics','Robotics & IoT'],['web','Web Development'],['video','Video Editing']])+field('Language','lang',record.lang||'JavaScript','text',true)+textarea('Code','code',record.code||'',true,12);
+    }
     if(type==='project'){
       $('#modal-title').textContent=editingId?'Edit project':'Add project';
       const mediaOptions=(cache.media||[]).filter(m=>m.public_url).map(m=>[m.id,`${m.asset_type.toUpperCase()} · ${m.original_name}`]);const selectedMedia=(cache.projectMedia||[]).filter(x=>x.project_id===record.id).map(x=>x.media_asset_id);form.innerHTML=field('Project title','title',record.title||'')+field('URL slug','slug',record.slug||'')+field('Category','category',record.category||'')+field('Project URL','project_url',record.project_url||'','url')+textarea('Short description','short_description',record.short_description||'',true,2)+textarea('Description','description_text',record.description?.summary||record.description?.body||'',true,3)+field('Technologies (comma separated)','technologies',(record.technologies||[]).join(','))+select('Cover media','cover_asset_id',record.cover_asset_id||'', [['','No cover'],...mediaOptions.filter(x=>cache.media.find(m=>m.id===x[0])?.asset_type==='image')])+field('Cover image URL (optional)','cover_image_url',record.description?.cover_url||'','url',true,'placeholder="https://…"')+`<label class="full">Upload cover image (optional)<input name="cover_image_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><small>Choose a photo from your device, or use the URL field above.</small></label><label class="full">Project gallery media<select name="gallery_media_ids" multiple size="5">${mediaOptions.map(o=>`<option value="${esc(o[0])}" ${selectedMedia.includes(o[0])?'selected':''}>${esc(o[1])}</option>`).join('')}</select><small>Hold Ctrl / Command to select multiple photos and videos.</small></label>`+select('Publication','status',record.status||'draft',[['draft','Draft'],['published','Published'],['archived','Archived']])+select('Featured','featured',String(!!record.featured),[['true','Yes'],['false','No']]);
@@ -176,6 +193,17 @@
   async function saveModal(event){
     event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget).entries());
     if(modalType==='reply'){const body=(data.reply_body||'').trim();if(!body){notify('Write a reply before saving.',true);return;}const submit=$('#modal-form').querySelector('[type=submit]');submit.disabled=true;submit.textContent='Saving reply…';const {error}=await db.from('contact_messages').update({admin_reply:body,status:'read',replied_at:null,replied_by:currentUser?.id}).eq('id',editingId);submit.disabled=false;submit.textContent='Save reply';if(error){notify('Could not save reply: '+errText(error),true);return;}const href='mailto:'+encodeURIComponent(data.reply_to)+'?subject='+encodeURIComponent(data.reply_subject||'Re: Portfolio enquiry')+'&body='+encodeURIComponent(body+'\n\n— Ashmil PT');let link=$('#send-reply-email');if(!link){link=document.createElement('a');link.id='send-reply-email';link.className='primary-button';link.textContent='Open email app to send ↗';$('#modal-form .modal-actions').appendChild(link);}link.href=href;notify('Reply saved. Open your email app using the new button, then press Send.');await logAction('Prepared reply to contact message','contact_message',editingId);await loadMessages();return;}
+    if(modalType==='snippet'){
+      const title=(data.title||'').trim(),lang=(data.lang||'').trim(),code=String(data.code||'');
+      if(!title||!lang||!code.trim()){notify('Title, language and code are required.',true);return;}
+      const items=[...(cache.codeSnippets||[])];
+      const item={id:editingId||('snippet-'+crypto.randomUUID()),title,category:data.category,lang,code};
+      const index=items.findIndex(x=>x.id===item.id);if(index>=0)items[index]=item;else items.unshift(item);
+      const submit=$('#modal-form').querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Publishing…';
+      const ok=await saveCodeSnippets(items);submit.disabled=false;submit.textContent='Save changes';
+      if(ok){const wasEditing=!!editingId;closeModal();await logAction((wasEditing?'Updated':'Added')+' code snippet','code_snippet',null,{title});await loadCodeSnippets();}
+      return;
+    }
     let table,payload;
     if(modalType==='project'){table='projects';let coverAssetId=data.cover_asset_id||null;const coverFile=data.cover_image_file instanceof File&&data.cover_image_file.size?data.cover_image_file:null;const coverUrl=String(data.cover_image_url||'').trim();if(coverFile){if(!/^image\/(jpeg|png|webp|gif)$/.test(coverFile.type)||coverFile.size>50*1024*1024){notify('Cover image must be JPG, PNG, WEBP or GIF and no larger than 50 MB.',true);return;}const ext=(coverFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const key=`uploads/covers/${Date.now()}-${crypto.randomUUID()}.${ext}`;const {error:uploadError}=await db.storage.from('portfolio-media').upload(key,coverFile,{cacheControl:'31536000',upsert:false,contentType:coverFile.type});if(uploadError){notify('Cover upload failed: '+errText(uploadError),true);return;}const {data:{publicUrl}}=db.storage.from('portfolio-media').getPublicUrl(key);const {data:asset,error:assetError}=await db.from('media_assets').insert({provider:'external',asset_type:'image',storage_key:key,public_url:publicUrl,original_name:coverFile.name,mime_type:coverFile.type,size_bytes:coverFile.size,folder_path:'/uploads/covers',is_public:true,status:'published',metadata:{storageProvider:'supabase'}}).select('id').single();if(assetError){await db.storage.from('portfolio-media').remove([key]);notify('Cover uploaded but could not be registered: '+errText(assetError),true);return;}coverAssetId=asset.id;}else if(coverUrl){if(!/^https?:\/\/i.test(coverUrl)){notify('Enter a valid image URL.',true);return;}const {data:asset,error:assetError}=await db.from('media_assets').insert({provider:'external',asset_type:'image',public_url:coverUrl,original_name:'Project cover image',mime_type:'image/remote',folder_path:'/external-covers',is_public:true,status:'published',metadata:{source:'cover-url'}}).select('id').single();if(assetError){notify('Could not save cover image URL: '+errText(assetError),true);return;}coverAssetId=asset.id;}payload={slug:slugify(data.slug||data.title),title:data.title.trim(),category:data.category.trim()||null,project_url:data.project_url.trim()||null,short_description:data.short_description.trim()||null,description:{summary:data.description_text.trim()},cover_asset_id:coverAssetId,technologies:data.technologies.split(',').map(x=>x.trim()).filter(Boolean),status:data.status,featured:data.featured==='true',sort_order:cache.projects?.find(x=>x.id===editingId)?.sort_order||0};}
     if(modalType==='skill'){table='skills';payload={name:data.name.trim(),category:data.category.trim(),icon_name:data.icon_name.trim()||null,sort_order:Number(data.sort_order)||0,description:data.description.trim()||null,is_visible:data.is_visible==='true'};}
@@ -190,6 +218,13 @@
     const savedType=modalType,wasEditing=!!editingId;closeModal();await logAction((wasEditing?'Updated ':'Created ')+savedType,savedType,saved?.id||null);notify('Saved successfully.');if(modalType==='project')loadProjects();if(table==='projects')loadProjects();if(table==='skills')loadSkills();if(table==='achievements')loadAchievements();if(table==='media')loadMedia();loadOverview();
   }
   async function deleteRecord(type,id){
+    if(type==='snippet'){
+      const item=(cache.codeSnippets||[]).find(x=>x.id===id);
+      if(!item||!confirm('Delete “'+item.title+'”? This cannot be undone.'))return;
+      const ok=await saveCodeSnippets((cache.codeSnippets||[]).filter(x=>x.id!==id));
+      if(ok)await loadCodeSnippets();
+      return;
+    }
     const map={project:['projects',cache.projects],skill:['skills',cache.skills],achievement:['achievements',cache.achievements],media:['media_assets',cache.media]};
     const [table,rows]=map[type]||[];const item=rows?.find(x=>x.id===id);
     if(!item||!confirm(`Delete “${item.title||item.name||item.original_name}”? This cannot be undone.`))return;
@@ -199,7 +234,7 @@
     await logAction('Deleted '+type,type,id);notify('Item deleted.');
     if(type==='project')loadProjects();if(type==='skill')loadSkills();if(type==='achievement')loadAchievements();if(type==='media')loadMedia();loadOverview();
   }
-  function find(type,id){return cache[({project:'projects',skill:'skills',achievement:'achievements',media:'media'})[type]]?.find(x=>x.id===id);}
+  function find(type,id){return cache[({project:'projects',skill:'skills',achievement:'achievements',media:'media',snippet:'codeSnippets'})[type]]?.find(x=>x.id===id);}
   document.addEventListener('click',e=>{
     const nav=e.target.closest('[data-view]');if(nav){switchView(nav.dataset.view);return;}
     const edit=e.target.closest('[data-edit]');if(edit){const rec=find(edit.dataset.edit,edit.dataset.id);if(rec)openModal(edit.dataset.edit,rec);return;}
@@ -217,6 +252,7 @@
     $('#google-login').addEventListener('click',login);
     $('#sign-out').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#add-project').addEventListener('click',()=>openModal('project'));
+    $('#add-code-snippet').addEventListener('click',()=>openModal('snippet'));
     $('#add-skill').addEventListener('click',()=>openModal('skill'));
     $('#add-achievement').addEventListener('click',()=>openModal('achievement'));
     $('#add-media').addEventListener('click',()=>openModal('media'));
