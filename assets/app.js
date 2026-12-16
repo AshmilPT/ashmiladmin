@@ -287,34 +287,41 @@
     db.auth.onAuthStateChange((_event,newSession)=>{setTimeout(()=>acceptSession(newSession),0);});
     db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
   }
+  let loginInProgress=false;
   async function login(){
     const button=$('#google-login');
+    if(loginInProgress)return;
     if(!db){
-      setLogin('Dashboard is still connecting to Supabase. Wait a moment and try again.',true);
+      setLogin('Connecting to secure sign-in… Please tap again in a moment.',true);
       return;
     }
+    loginInProgress=true;
     button.disabled=true;button.classList.add('loading');
-    setLogin('Opening Google sign-in…');
+    setLogin('Connecting to Google…');
     try{
-      const {error}=await db.auth.signInWithOAuth({
+      const {data,error}=await db.auth.signInWithOAuth({
         provider:'google',
         options:{
           redirectTo:'https://ashmil-admin.vercel.app/',
-          queryParams:{prompt:'select_account'}
+          queryParams:{prompt:'select_account'},
+          skipBrowserRedirect:true
         }
       });
       if(error)throw error;
+      if(!data?.url)throw new Error('Google sign-in URL was not returned by Supabase.');
+      window.location.assign(data.url);
     }catch(error){
-      setLogin('Google sign-in error: '+errText(error)+'. Check that Google provider is enabled in Supabase and its OAuth callback URL is configured.',true);
+      console.error('Google OAuth launch failed:',error);
+      setLogin('Could not open Google sign-in: '+errText(error),true);
+      loginInProgress=false;
       button.disabled=false;button.classList.remove('loading');
     }
   }
-  document.addEventListener('DOMContentLoaded',()=>{
-    const button=$('#google-login');
-    if(button)button.addEventListener('click',login);
-    start().catch(error=>{
-      console.error('Admin dashboard startup failed:',error);
-      setLogin('Dashboard could not initialise: '+errText(error),true);
-    });
+  // Loaded with defer: the login button is already present in the document.
+  const loginButton=$('#google-login');
+  if(loginButton)loginButton.addEventListener('click',login);
+  start().catch(error=>{
+    console.error('Admin dashboard startup failed:',error);
+    setLogin('Dashboard could not initialise: '+errText(error),true);
   });
 })();
