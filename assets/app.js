@@ -153,7 +153,7 @@
     const host=$('#code-snippets-table');host.textContent='Loading code snippets…';
     const {data,error}=await db.from('site_settings').select('value').eq('key','code_snippets').maybeSingle();
     if(error){host.textContent='Could not load code snippets: '+errText(error);return;}
-    cache.codeSnippets=Array.isArray(data?.value?.items)?data.value.items:[];
+    cache.codeSnippets=Array.isArray(data?.value?.items)?data.value.items.filter(x=>x&&x.category==='robotics'):[];
     const rows=cache.codeSnippets.map(x=>'<tr><td><b>'+esc(x.title)+'</b><small>'+esc(x.category||'')+'</small></td><td>'+esc(x.lang)+'</td><td><div class="table-actions"><button data-edit="snippet" data-id="'+esc(x.id)+'">Edit</button><button data-delete="snippet" data-id="'+esc(x.id)+'">Delete</button></div></td></tr>').join('');
     host.innerHTML=table(['SNIPPET','LANGUAGE','ACTIONS'],rows||'');
   }
@@ -172,7 +172,7 @@
     const form=$('#modal-fields');
     if(type==='snippet'){
       $('#modal-title').textContent=editingId?'Edit code snippet':'Add code snippet';
-      form.innerHTML=field('Snippet title','title',record.title||'', 'text',true)+select('Category','category',record.category||'robotics',[['robotics','Robotics & IoT'],['web','Web Development'],['video','Video Editing']])+field('Language','lang',record.lang||'JavaScript','text',true)+textarea('Code','code',record.code||'',true,12);
+      form.innerHTML=field('Snippet title','title',record.title||'', 'text',true)+'<label class="full">Category<input value="Robotics &amp; IoT" disabled><input type="hidden" name="category" value="robotics"></label>'+field('Language','lang',record.lang||'C++ / Arduino','text',true)+textarea('Code','code',record.code||'',true,12);
     }
     if(type==='project'){
       $('#modal-title').textContent=editingId?'Edit project':'Add project';
@@ -196,8 +196,8 @@
     if(modalType==='snippet'){
       const title=(data.title||'').trim(),lang=(data.lang||'').trim(),code=String(data.code||'');
       if(!title||!lang||!code.trim()){notify('Title, language and code are required.',true);return;}
-      const items=[...(cache.codeSnippets||[])];
-      const item={id:editingId||('snippet-'+crypto.randomUUID()),title,category:data.category,lang,code};
+      const items=[...(cache.codeSnippets||[])].filter(x=>x.category==='robotics');
+      const item={id:editingId||('snippet-'+crypto.randomUUID()),title,category:'robotics',lang,code};
       const index=items.findIndex(x=>x.id===item.id);if(index>=0)items[index]=item;else items.unshift(item);
       const submit=$('#modal-form').querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Publishing…';
       const ok=await saveCodeSnippets(items);submit.disabled=false;submit.textContent='Save changes';
