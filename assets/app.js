@@ -128,12 +128,12 @@
     const {data,error}=await db.from('contact_messages').select('*').order('created_at',{ascending:false}).limit(100);
     if(error){host.textContent='Could not load messages: '+errText(error);return;}
     cache.messages=data||[];
-    host.innerHTML=cache.messages.length?cache.messages.map(m=>`<article class="message-card"><div><h4>${esc(m.subject||'Portfolio enquiry')}</h4><small>${esc(m.name)} · ${esc(m.email)} · ${new Date(m.created_at).toLocaleString()}</small><p>${esc(m.message)}</p>${m.admin_reply?`<p class="admin-reply-preview"><b>Your reply:</b> ${esc(m.admin_reply)}</p>`:''}<div class="table-actions"><button type="button" data-reply-message="${m.id}">Prepare email reply ↗</button></div></div><div><select data-message-status="${m.id}"><option value="new" ${m.status==='new'?'selected':''}>New</option><option value="read" ${m.status==='read'?'selected':''}>Read</option><option value="replied" ${m.status==='replied'?'selected':''}>Replied</option><option value="archived" ${m.status==='archived'?'selected':''}>Archived</option></select></div></article>`).join(''):'<div class="empty-row">No contact messages yet.</div>';
+    host.innerHTML=cache.messages.length?cache.messages.map(m=>`<article class="message-card"><div><h4>${esc(m.subject||'Portfolio enquiry')}</h4><small>${esc(m.name)} · ${esc(m.email)} · ${new Date(m.created_at).toLocaleString()}</small><p>${esc(m.message)}</p>${m.admin_reply?`<p class="admin-reply-preview"><b>Reply draft:</b> ${esc(m.admin_reply)}</p>`:''}<div class="table-actions"><button type="button" data-reply-message="${m.id}">Prepare email reply ↗</button></div></div><div><select data-message-status="${m.id}"><option value="new" ${m.status==='new'?'selected':''}>New</option><option value="read" ${m.status==='read'?'selected':''}>Read</option><option value="replied" ${m.status==='replied'?'selected':''}>Replied</option><option value="archived" ${m.status==='archived'?'selected':''}>Archived</option></select></div></article>`).join(''):'<div class="empty-row">No contact messages yet.</div>';
   }
   async function uploadFiles(files){
     const progress=$('#upload-progress');progress.hidden=false;progress.textContent='Preparing upload…';
     for(const file of files){
-      if(file.size>100*1024*1024){notify(file.name+' is larger than 100 MB.',true);continue;}
+      if(file.size>50*1024*1024){notify(file.name+' is larger than 50 MB.',true);continue;}
       if(!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|application\/pdf)$/.test(file.type)){notify('Unsupported file type: '+file.name,true);continue;}
       const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'');
       const key=`uploads/${new Date().getFullYear()}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
@@ -151,23 +151,6 @@
   async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
   async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
   async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else{await logAction('Updated site settings','site_settings');notify('Site settings saved.');}}
-  async function uploadFiles(files){
-    const progress=$('#upload-progress');progress.hidden=false;progress.textContent='Preparing upload…';
-    for(const file of files){
-      if(file.size>100*1024*1024){notify(file.name+' is larger than 100 MB.',true);continue;}
-      if(!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|application\/pdf)$/.test(file.type)){notify('Unsupported file type: '+file.name,true);continue;}
-      const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'');
-      const key=`uploads/${new Date().getFullYear()}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-      progress.textContent='Uploading '+file.name+'…';
-      const {error:upError}=await db.storage.from('portfolio-media').upload(key,file,{cacheControl:'31536000',upsert:false,contentType:file.type});
-      if(upError){notify('Upload failed: '+errText(upError),true);continue;}
-      const {data:{publicUrl}}=db.storage.from('portfolio-media').getPublicUrl(key);
-      const kind=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':'document';
-      const {error:rowError}=await db.from('media_assets').insert({provider:'external',asset_type:kind,storage_key:key,public_url:publicUrl,original_name:file.name,mime_type:file.type,size_bytes:file.size,folder_path:'/uploads',is_public:true,status:'published',metadata:{storageProvider:'supabase'}});
-      if(rowError){await db.storage.from('portfolio-media').remove([key]);notify('File uploaded but media record failed: '+errText(rowError),true);continue;}
-    }
-    progress.textContent='Upload process finished.';setTimeout(()=>{progress.hidden=true;},2500);await loadMedia();await loadOverview();
-  }
   async function loadInsights(){const host=$('#insights-panel');host.textContent='Loading analytics…';const {data,error}=await db.from('site_analytics').select('event_type,page_path,device_type,created_at').order('created_at',{ascending:false}).limit(200);if(error){host.textContent='Analytics unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.event_type)}</td><td>${esc(x.page_path)}</td><td>${esc(x.device_type||'unknown')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['EVENT','PAGE','DEVICE','TIME'],rows||'');}
   async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
   async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
@@ -189,7 +172,7 @@
       form.innerHTML=field('Title','title',record.title||'')+field('Issuer','issuer',record.issuer||'')+field('Date','awarded_on',record.awarded_on||'','date')+field('Credential URL','credential_url',record.credential_url||'','url')+textarea('Description','description',record.description||'',true,3)+select('Publication','status',record.status||'draft',[['draft','Draft'],['published','Published'],['archived','Archived']]);
     }else if(type==='media'){
       $('#modal-title').textContent=editingId?'Edit media details':'Register external media link';
-      form.innerHTML=field('Display name','original_name',record.original_name||'')+field('Public asset URL','public_url',record.public_url||'','url',true,'required')+select('Media type','asset_type',record.asset_type||'image',[['image','Image'],['video','Video'],['document','Document'],['audio','Audio'],['animation','Animation'],['other','Other']])+select('Provider','provider',record.provider||'external',[['external','External link'],['cloudflare_r2','Cloudflare R2'],['vimeo','Vimeo']])+field('MIME type','mime_type',record.mime_type||'')+textarea('Caption','caption',record.caption||'',true,2)+select('Publication','status',record.status||'draft',[['draft','Draft'],['published','Published'],['archived','Archived']])+select('Public visibility','is_public',String(!!record.is_public),[['true','Public'],['false','Private']]);
+      form.innerHTML=field('Display name','original_name',record.original_name||'')+field('Public asset URL','public_url',record.public_url||'','url',true,'required')+select('Media type','asset_type',record.asset_type||'image',[['image','Image'],['video','Video'],['document','Document'],['audio','Audio'],['animation','Animation'],['other','Other']])+select('Provider','provider',record.provider||'external',[['external','External link'],['cloudflare_r2','Cloudflare R2'],['vimeo','Vimeo']])+field('MIME type','mime_type',record.mime_type||'')+textarea('Caption','caption',record.caption||'',true,2)+select('Publication','status',record.status||'draft',[['draft','Draft'],['published','Published'],['archived','Archived']]);
     }
     $('#modal').dataset.type=type;
   }
@@ -199,7 +182,7 @@
     if(modalType==='project'){table='projects';payload={slug:slugify(data.slug||data.title),title:data.title.trim(),category:data.category.trim()||null,project_url:data.project_url.trim()||null,short_description:data.short_description.trim()||null,description:{summary:data.description_text.trim()},cover_asset_id:data.cover_asset_id||null,technologies:data.technologies.split(',').map(x=>x.trim()).filter(Boolean),status:data.status,featured:data.featured==='true',sort_order:cache.projects?.find(x=>x.id===editingId)?.sort_order||0};}
     if(modalType==='skill'){table='skills';payload={name:data.name.trim(),category:data.category.trim(),icon_name:data.icon_name.trim()||null,sort_order:Number(data.sort_order)||0,description:data.description.trim()||null,is_visible:data.is_visible==='true'};}
     if(modalType==='achievement'){table='achievements';payload={title:data.title.trim(),issuer:data.issuer.trim()||null,awarded_on:data.awarded_on||null,credential_url:data.credential_url.trim()||null,description:data.description.trim()||null,status:data.status,sort_order:cache.achievements?.find(x=>x.id===editingId)?.sort_order||0};}
-    if(modalType==='media'){table='media_assets';payload={original_name:data.original_name.trim(),public_url:data.public_url.trim(),asset_type:data.asset_type,provider:data.provider,mime_type:data.mime_type.trim()||null,caption:data.caption.trim()||null,status:data.status,is_public:data.is_public==='true',folder_path:'/'};}
+    if(modalType==='media'){table='media_assets';payload={original_name:data.original_name.trim(),public_url:data.public_url.trim(),asset_type:data.asset_type,provider:data.provider,mime_type:data.mime_type.trim()||null,caption:data.caption.trim()||null,status:data.status,is_public:true,folder_path:'/'};}
     if(editingId)payload.id=editingId;
     const submit=$('#modal-form').querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Saving…';
     const {data:saved,error}=await db.from(table).upsert(payload).select().single();
@@ -212,7 +195,6 @@
     const map={project:['projects',cache.projects],skill:['skills',cache.skills],achievement:['achievements',cache.achievements],media:['media_assets',cache.media]};
     const [table,rows]=map[type]||[];const item=rows?.find(x=>x.id===id);
     if(!item||!confirm(`Delete “${item.title||item.name||item.original_name}”? This cannot be undone.`))return;
-    if(type==='media'&&item.storage_key){const {error:storageError}=await db.storage.from('portfolio-media').remove([item.storage_key]);if(storageError){notify('File removal failed: '+errText(storageError),true);return;}}
     if(type==='media'&&item.storage_key){const {error:storageError}=await db.storage.from('portfolio-media').remove([item.storage_key]);if(storageError){notify('File removal failed: '+errText(storageError),true);return;}}
     const {error}=await db.from(table).delete().eq('id',id);
     if(error){notify('Delete failed: '+errText(error),true);return;}
