@@ -11,7 +11,7 @@
   function switchView(view){
     document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));
     document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
-    const titles={overview:'Command Center',projects:'My Work',media:'Creative Studio',content:'Portfolio Editor',skills:'My Skills',achievements:'Milestones',messages:'Inbox',insights:'Visitor Insights',settings:'Site Settings',activity:'Activity Log',code:'Code Library',profile:'Admin Profile'};
+    const titles={overview:'Command Center',projects:'My Work',media:'Creative Studio',content:'Portfolio Editor',skills:'My Skills',achievements:'Milestones',messages:'Inbox',insights:'Visitor Insights',settings:'Site Settings',music:'Music Studio',activity:'Activity Log',code:'Code Library',profile:'Admin Profile'};
     $('#view-title').textContent=titles[view]||'Workspace';
     if(view==='music')loadMusicSettings(); if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='code')loadCodeSnippets(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
   }
