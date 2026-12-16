@@ -13,7 +13,7 @@
     document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
     const titles={overview:'Command Center',projects:'My Work',media:'Creative Studio',content:'Portfolio Editor',skills:'My Skills',achievements:'Milestones',messages:'Inbox',insights:'Visitor Insights',settings:'Site Settings',activity:'Activity Log',code:'Code Library',profile:'Admin Profile'};
     $('#view-title').textContent=titles[view]||'Workspace';
-    if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='code')loadCodeSnippets(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
+    if(view==='music')loadMusicSettings(); if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='code')loadCodeSnippets(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
   }
   function showApp(user){
     currentUser=user; $('#login-screen').hidden=true; $('#admin-app').hidden=false;
@@ -164,6 +164,59 @@
     if(error){notify('Code library save failed: '+errText(error),true);return false;}
     cache.codeSnippets=items;await logAction('Updated public code library','site_settings');notify('Code library published.');return true;
   }
+  async function loadMusicSettings(){
+    const {data,error}=await db.from('site_settings').select('value').eq('key','music_settings').maybeSingle();
+    if(error){notify('Music settings could not be loaded: '+errText(error),true);return;}
+    const v=data?.value||{};
+    $('#music-spotify-url').value=v.spotifyUrl||'';
+    $('#music-audio-url').value=v.backgroundAudioUrl||'';
+    $('#music-enabled').checked=v.enabled!==false;
+    updateSpotifyPreview();
+    $('#music-status').textContent=v.backgroundAudioUrl?'Background track is configured.':'No background track uploaded yet.';
+  }
+  function spotifyEmbedUrl(value){
+    try{
+      const u=new URL(String(value||'').trim());
+      if(u.hostname!=='open.spotify.com')return '';
+      const parts=u.pathname.split('/').filter(Boolean);
+      if(parts[0]==='embed')return 'https://open.spotify.com/'+parts.slice(0,3).join('/');
+      if(['track','playlist','album','episode','show'].includes(parts[0])&&parts[1])return 'https://open.spotify.com/embed/'+parts[0]+'/'+parts[1];
+    }catch(e){}
+    return '';
+  }
+  function updateSpotifyPreview(){
+    const url=spotifyEmbedUrl($('#music-spotify-url').value);
+    const frame=$('#spotify-preview');
+    if(url){frame.src=url+'?utm_source=generator&theme=0';frame.hidden=false;}
+    else{frame.removeAttribute('src');frame.hidden=true;}
+  }
+  async function saveMusicSettings(){
+    const spotifyUrl=String($('#music-spotify-url').value||'').trim();
+    const normalized=spotifyEmbedUrl(spotifyUrl);
+    if(spotifyUrl&&!normalized){notify('Paste a valid Spotify track, album, playlist or podcast URL.',true);return;}
+    let backgroundAudioUrl=String($('#music-audio-url').value||'').trim();
+    const file=$('#music-audio-file').files?.[0];
+    if(file){
+      if(!/^audio\/(mpeg|mp3|wav|ogg|aac|mp4|webm)$/.test(file.type)||file.size>25*1024*1024){notify('Choose an MP3, WAV, OGG or AAC audio file up to 25 MB.',true);return;}
+      const ext=(file.name.split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const key='music/'+crypto.randomUUID()+'.'+ext;
+      const {error:uploadError}=await db.storage.from('portfolio-media').upload(key,file,{cacheControl:'31536000',upsert:false,contentType:file.type});
+      if(uploadError){notify('Music upload failed: '+errText(uploadError),true);return;}
+      const {data:{publicUrl}}=db.storage.from('portfolio-media').getPublicUrl(key);
+      backgroundAudioUrl=publicUrl;
+      const {error:assetError}=await db.from('media_assets').insert({provider:'external',asset_type:'audio',storage_key:key,public_url:publicUrl,original_name:file.name,mime_type:file.type,size_bytes:file.size,folder_path:'/music',is_public:true,status:'published',metadata:{storageProvider:'supabase',purpose:'portfolio-background-music'}});
+      if(assetError){notify('Audio uploaded, but media library registration failed: '+errText(assetError),true);return;}
+    }
+    if(backgroundAudioUrl&&!/^https?:\/\//i.test(backgroundAudioUrl)){notify('Background audio URL must start with https:// or http://.',true);return;}
+    const value={spotifyUrl,backgroundAudioUrl,enabled:$('#music-enabled').checked,updatedAt:new Date().toISOString()};
+    const {error}=await db.from('site_settings').upsert({key:'music_settings',value,is_public:true,description:'Spotify mini player and public portfolio background music'},{onConflict:'key'});
+    if(error){notify('Music settings save failed: '+errText(error),true);return;}
+    $('#music-audio-url').value=backgroundAudioUrl;
+    $('#music-audio-file').value='';
+    $('#music-status').textContent=backgroundAudioUrl?'Background track saved. Visitors can play or mute it on the main site.':'Spotify player saved. Add an audio file to enable the main-site background song.';
+    await logAction('Updated portfolio music settings','site_settings',null,{spotifyConfigured:!!spotifyUrl,backgroundAudioConfigured:!!backgroundAudioUrl});
+    notify('Music settings saved and published.');
+  }
   async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
   async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else{await logAction('Updated site settings','site_settings');notify('Site settings saved.');}}
   const field=(label,name,value='',type='text',full=false,extra='')=>`<label class="${full?'full':''}">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
@@ -277,7 +330,7 @@
     $('#upload-zone').addEventListener('dragover',e=>{e.preventDefault();e.currentTarget.classList.add('dragging');});
     $('#upload-zone').addEventListener('dragleave',e=>e.currentTarget.classList.remove('dragging'));
     $('#upload-zone').addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragging');uploadFiles(Array.from(e.dataTransfer.files||[]));});
-    $('#refresh-insights').addEventListener('click',loadInsights);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
+    $('#refresh-insights').addEventListener('click',loadInsights);\n    $('#save-music').addEventListener('click',saveMusicSettings);\n    $('#music-spotify-url').addEventListener('input',updateSpotifyPreview);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#save-content').addEventListener('click',saveContent);
     $('#refresh-messages').addEventListener('click',loadMessages);
     $('#close-modal').addEventListener('click',closeModal);$('#cancel-modal').addEventListener('click',closeModal);
