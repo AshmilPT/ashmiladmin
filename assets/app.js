@@ -1,335 +1,295 @@
 (() => {
-  const cfg = window.APP_CONFIG || {};
-  const $ = (selector) => document.querySelector(selector);
-  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const slugify = (value) => String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  let db = null;
-  let cache = {};
-  let editingId = null;
-  let modalType = null;
-  let authCheckRunning = false;
-
-  function notify(message, isError = false) {
-    const box = $('#notice');
-    box.textContent = message;
-    box.hidden = false;
-    box.classList.toggle('error', isError);
-    window.setTimeout(() => { box.hidden = true; }, 4800);
+  const cfg=window.APP_CONFIG||{}, allow=String(cfg.adminEmail||'').toLowerCase();
+  const $=s=>document.querySelector(s);
+  let db=null, currentUser=null, editingId=null, modalType=null, cache={};
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const notify=(msg,error=false)=>{const n=$('#notice');n.textContent=msg;n.hidden=false;n.classList.toggle('error',error);setTimeout(()=>n.hidden=true,4800);};
+  const errText=e=>e?.message||'Something went wrong. Please try again.';
+  const slugify=s=>String(s||'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  function setLogin(message,isError=false){$('#login-status').textContent=message;$('#login-status').classList.toggle('error',isError);}
+  function switchView(view){
+    document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===`view-${view}`));
+    document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+    const titles={overview:'Command Center',projects:'My Work',media:'Creative Studio',content:'Portfolio Editor',skills:'My Skills',achievements:'Milestones',messages:'Inbox',insights:'Visitor Insights',settings:'Site Settings',activity:'Activity Log',profile:'Admin Profile'};
+    $('#view-title').textContent=titles[view]||'Workspace';
+    if(view==='projects')loadProjects(); if(view==='media')loadMedia(); if(view==='content')loadContent(); if(view==='skills')loadSkills(); if(view==='achievements')loadAchievements(); if(view==='messages')loadMessages(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity(); if(view==='insights')loadInsights(); if(view==='settings')loadSettings(); if(view==='activity')loadActivity();
   }
-  function setLogin(message, isError = false) {
-    $('#login-status').textContent = message;
-    $('#login-status').classList.toggle('error', isError);
-  }
-  function errorText(error) {
-    return error?.message || 'Something went wrong. Please try again.';
-  }
-  function switchView(view) {
-    document.querySelectorAll('.view').forEach((node) => node.classList.toggle('active', node.id === 'view-' + view));
-    document.querySelectorAll('.nav-item').forEach((node) => node.classList.toggle('active', node.dataset.view === view));
-    const titles = {overview:'Executive overview',projects:'Portfolio projects',media:'Media library',content:'Content management',skills:'Skills & technologies',achievements:'Achievements',messages:'Contact messages'};
-    $('#view-title').textContent = titles[view] || 'Workspace';
-    if (view === 'projects') loadProjects();
-    if (view === 'media') loadMedia();
-    if (view === 'content') loadContent();
-    if (view === 'skills') loadSkills();
-    if (view === 'achievements') loadAchievements();
-    if (view === 'messages') loadMessages();
-  }
-  function showApp(user) {
-    $('#login-screen').hidden = true;
-    $('#admin-app').hidden = false;
-    const name = user.user_metadata?.full_name || user.user_metadata?.name || 'Ashmil PT';
-    $('#user-name').textContent = name;
-    $('#user-email').textContent = user.email || 'Administrator';
-    $('#user-avatar').textContent = (name[0] || 'A').toUpperCase();
+  function showApp(user){
+    currentUser=user; $('#login-screen').hidden=true; $('#admin-app').hidden=false;
+    const name=user.user_metadata?.full_name||user.user_metadata?.name||'Ashmil PT';
+    $('#user-name').textContent=name;$('#user-email').textContent=user.email||allow;$('#user-avatar').textContent=(name[0]||'A').toUpperCase();$('#profile-name').textContent=name;$('#profile-email').textContent=user.email||allow;$('#profile-name').textContent=name;$('#profile-email').textContent=user.email||allow;
     loadOverview();
   }
-  async function acceptSession(session) {
-    const user = session?.user;
-    if (!user) {
-      $('#login-screen').hidden = false;
-      $('#admin-app').hidden = true;
+  async function acceptSession(session){
+    const user=session?.user;
+    if(!user){$('#login-screen').hidden=false;$('#admin-app').hidden=true;return;}
+    if(String(user.email||'').toLowerCase()!==allow){
+      await db.auth.signOut();
+      $('#login-screen').hidden=false;$('#admin-app').hidden=true;
+      setLogin('Access denied. This Google account is not authorised for the admin workspace.',true);
       return;
     }
-    if (authCheckRunning) return;
-    authCheckRunning = true;
-    try {
-      // The database function and RLS policies are the authorization boundary.
-      const result = await db.rpc('is_admin');
-      if (result.error || result.data !== true) {
-        await db.auth.signOut();
-        $('#login-screen').hidden = false;
-        $('#admin-app').hidden = true;
-        setLogin('Access denied. This account is not authorised for the admin workspace.', true);
-        return;
-      }
-      showApp(user);
-    } catch (error) {
-      await db.auth.signOut();
-      $('#login-screen').hidden = false;
-      $('#admin-app').hidden = true;
-      setLogin('Administrator access could not be verified: ' + errorText(error), true);
-    } finally {
-      authCheckRunning = false;
-    }
+    showApp(user);
   }
-  async function countRows(table) {
-    const result = await db.from(table).select('*', {count:'exact',head:true});
-    if (result.error) throw result.error;
-    return result.count || 0;
+  async function countRows(table,filters){
+    let query=db.from(table).select('*',{count:'exact',head:true});
+    if(filters) query=filters(query);
+    const {count,error}=await query;
+    if(error) throw error;
+    return count||0;
   }
-  function statusPill(status) {
-    const label = String(status || 'draft').toUpperCase();
-    return '<span class="status-pill ' + (status === 'draft' ? 'draft' : '') + '">' + esc(label) + '</span>';
+  function animateStats(){
+    if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    document.querySelectorAll('#stats-grid strong[data-count]').forEach(el=>{
+      const target=Number(el.dataset.count)||0;
+      if(target<=0){el.textContent=String(target);return;}
+      const start=performance.now(),dur=520;
+      const tick=now=>{
+        const p=Math.min(1,(now-start)/dur);
+        const eased=1-Math.pow(1-p,3);
+        el.textContent=String(Math.round(target*eased));
+        if(p<1)requestAnimationFrame(tick);else el.textContent=String(target);
+      };
+      el.textContent='0';
+      requestAnimationFrame(tick);
+    });
   }
-  function table(headers, rows) {
-    const head = headers.map((h) => '<th>' + esc(h) + '</th>').join('');
-    return '<table class="data-table"><thead><tr>' + head + '</tr></thead><tbody>' +
-      (rows || '<tr><td colspan="' + headers.length + '" class="empty-row">Nothing here yet.</td></tr>') + '</tbody></table>';
+  async function loadOverview(){
+    try{
+      const [projects,media,skills,messages]=await Promise.all([
+        countRows('projects'),countRows('media_assets'),countRows('skills'),countRows('contact_messages')
+      ]);
+      $('#stats-grid').innerHTML=[
+        ['PROJECTS',projects,'In your CMS'],['MEDIA ASSETS',media,'Registered media items'],['SKILLS',skills,'Visible capabilities'],['MESSAGES',messages,'Received enquiries']
+      ].map(x=>`<article class="stat-card"><span>${x[0]}</span><strong data-count="${Number(x[1])||0}">${x[1]}</strong><small>${x[2]}</small></article>`).join('');
+      animateStats();
+      const {data,error}=await db.from('projects').select('id,title,category,status,updated_at').order('updated_at',{ascending:false}).limit(5);
+      if(error)throw error;
+      $('#recent-projects').innerHTML=data?.length?data.map(p=>`<div class="simple-row"><span>${esc(p.title)}<small>${esc(p.category||'Project')}</small></span><span class="status-pill ${p.status==='draft'?'draft':''}">${esc(p.status||'draft').toUpperCase()}</span></div>`).join(''):'<div class="empty-row">No projects yet.</div>';
+    }catch(e){notify('Dashboard data could not be loaded: '+errText(e),true);}
   }
-  async function loadOverview() {
-    try {
-      const values = await Promise.all([countRows('projects'),countRows('media_assets'),countRows('skills'),countRows('contact_messages')]);
-      const metrics = [['PROJECTS',values[0],'In your CMS'],['MEDIA ASSETS',values[1],'Registered media items'],['SKILLS',values[2],'Visible capabilities'],['MESSAGES',values[3],'Received enquiries']];
-      $('#stats-grid').innerHTML = metrics.map((m) => '<article class="stat-card"><span>' + m[0] + '</span><strong>' + m[1] + '</strong><small>' + m[2] + '</small></article>').join('');
-      const result = await db.from('projects').select('id,title,category,status,updated_at').order('updated_at',{ascending:false}).limit(5);
-      if (result.error) throw result.error;
-      $('#recent-projects').innerHTML = result.data?.length ? result.data.map((p) =>
-        '<div class="simple-row"><span>' + esc(p.title) + '<small>' + esc(p.category || 'Project') + '</small></span>' + statusPill(p.status) + '</div>'
-      ).join('') : '<div class="empty-row">No projects yet.</div>';
-    } catch (error) {
-      notify('Dashboard data could not be loaded: ' + errorText(error), true);
-    }
+  function table(headers,rows){return `<table class="data-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows||'<tr><td colspan="6" class="empty-row">Nothing here yet.</td></tr>'}</tbody></table>`;}
+  async function loadProjects(){
+    const host=$('#projects-table');host.textContent='Loading projects…';
+    const {data,error}=await db.from('projects').select('*').order('sort_order').order('created_at',{ascending:false});
+    if(error){host.textContent='Could not load projects: '+errText(error);return;}
+    cache.projects=data||[];
+    const {data:pm}=await db.from('project_media').select('*');cache.projectMedia=pm||[];
+    const {data:mediaRows}=await db.from('media_assets').select('id,original_name,asset_type,public_url').order('created_at',{ascending:false});cache.media=mediaRows||cache.media||[];
+    const rows=cache.projects.map(p=>`<tr><td><b>${esc(p.title)}</b><small>${esc(p.slug)}</small></td><td>${esc(p.category||'—')}</td><td><span class="status-pill ${p.status==='draft'?'draft':''}">${esc(p.status).toUpperCase()}</span></td><td>${p.featured?'Yes':'No'}</td><td><div class="table-actions"><button data-edit="project" data-id="${p.id}">Edit</button><button data-delete="project" data-id="${p.id}">Delete</button></div></td></tr>`).join('');
+    host.innerHTML=table(['PROJECT','CATEGORY','STATUS','FEATURED','ACTIONS'],rows);
   }
-  async function loadProjects() {
-    const host = $('#projects-table'); host.textContent = 'Loading projects…';
-    const result = await db.from('projects').select('*').order('sort_order').order('created_at',{ascending:false});
-    if (result.error) { host.textContent = 'Could not load projects: ' + errorText(result.error); return; }
-    cache.projects = result.data || [];
-    const rows = cache.projects.map((p) => '<tr><td><b>' + esc(p.title) + '</b><small>' + esc(p.slug) + '</small></td><td>' + esc(p.category || '—') + '</td><td>' + statusPill(p.status) + '</td><td>' + (p.featured ? 'Yes' : 'No') + '</td><td><div class="table-actions"><button data-edit="project" data-id="' + esc(p.id) + '">Edit</button><button data-delete="project" data-id="' + esc(p.id) + '">Delete</button></div></td></tr>').join('');
-    host.innerHTML = table(['PROJECT','CATEGORY','STATUS','FEATURED','ACTIONS'], rows);
+  async function loadSkills(){
+    const host=$('#skills-table');host.textContent='Loading skills…';
+    const {data,error}=await db.from('skills').select('*').order('sort_order').order('created_at');
+    if(error){host.textContent='Could not load skills: '+errText(error);return;}
+    cache.skills=data||[];
+    const rows=cache.skills.map(s=>`<tr><td><b>${esc(s.name)}</b><small>${esc(s.description||'')}</small></td><td>${esc(s.category)}</td><td>${s.is_visible?'Visible':'Hidden'}</td><td><div class="table-actions"><button data-edit="skill" data-id="${s.id}">Edit</button><button data-delete="skill" data-id="${s.id}">Delete</button></div></td></tr>`).join('');
+    host.innerHTML=table(['SKILL','CATEGORY','PUBLIC','ACTIONS'],rows);
   }
-  async function loadSkills() {
-    const host = $('#skills-table'); host.textContent = 'Loading skills…';
-    const result = await db.from('skills').select('*').order('sort_order').order('created_at');
-    if (result.error) { host.textContent = 'Could not load skills: ' + errorText(result.error); return; }
-    cache.skills = result.data || [];
-    const rows = cache.skills.map((s) => '<tr><td><b>' + esc(s.name) + '</b><small>' + esc(s.description || '') + '</small></td><td>' + esc(s.category) + '</td><td>' + (s.is_visible ? 'Visible' : 'Hidden') + '</td><td><div class="table-actions"><button data-edit="skill" data-id="' + esc(s.id) + '">Edit</button><button data-delete="skill" data-id="' + esc(s.id) + '">Delete</button></div></td></tr>').join('');
-    host.innerHTML = table(['SKILL','CATEGORY','PUBLIC','ACTIONS'], rows);
+  async function loadAchievements(){
+    const host=$('#achievements-table');host.textContent='Loading achievements…';
+    const {data,error}=await db.from('achievements').select('*').order('sort_order').order('created_at');
+    if(error){host.textContent='Could not load achievements: '+errText(error);return;}
+    cache.achievements=data||[];
+    const rows=cache.achievements.map(a=>`<tr><td><b>${esc(a.title)}</b><small>${esc(a.issuer||'')}</small></td><td>${esc(a.awarded_on||'—')}</td><td><span class="status-pill ${a.status==='draft'?'draft':''}">${esc(a.status).toUpperCase()}</span></td><td><div class="table-actions"><button data-edit="achievement" data-id="${a.id}">Edit</button><button data-delete="achievement" data-id="${a.id}">Delete</button></div></td></tr>`).join('');
+    host.innerHTML=table(['ACHIEVEMENT','DATE','STATUS','ACTIONS'],rows);
   }
-  async function loadAchievements() {
-    const host = $('#achievements-table'); host.textContent = 'Loading achievements…';
-    const result = await db.from('achievements').select('*').order('sort_order').order('created_at');
-    if (result.error) { host.textContent = 'Could not load achievements: ' + errorText(result.error); return; }
-    cache.achievements = result.data || [];
-    const rows = cache.achievements.map((a) => '<tr><td><b>' + esc(a.title) + '</b><small>' + esc(a.issuer || '') + '</small></td><td>' + esc(a.awarded_on || '—') + '</td><td>' + statusPill(a.status) + '</td><td><div class="table-actions"><button data-edit="achievement" data-id="' + esc(a.id) + '">Edit</button><button data-delete="achievement" data-id="' + esc(a.id) + '">Delete</button></div></td></tr>').join('');
-    host.innerHTML = table(['ACHIEVEMENT','DATE','STATUS','ACTIONS'], rows);
+  async function loadMedia(){
+    const host=$('#media-table');host.textContent='Loading media…';
+    const {data,error}=await db.from('media_assets').select('*').order('created_at',{ascending:false});
+    if(error){host.textContent='Could not load media: '+errText(error);return;}
+    cache.media=data||[];
+    const rows=cache.media.map(m=>`<tr><td><div class="media-row">${m.asset_type==='image'&&m.public_url?`<img src="${esc(m.public_url)}" alt="">`:m.asset_type==='video'?'▶':'▤'}<span><b>${esc(m.original_name)}</b><small>${esc(m.mime_type||m.asset_type)}</small></span></div></td><td>${esc(m.provider==='external'?'Supabase Storage':m.provider)}</td><td>${esc(m.asset_type)}</td><td><span class="status-pill ${m.status==='draft'?'draft':''}">${esc(m.status).toUpperCase()}</span></td><td><div class="table-actions"><button data-edit="media" data-id="${m.id}">Edit</button><button data-delete="media" data-id="${m.id}">Delete</button></div></td></tr>`).join('');
+    host.innerHTML=table(['ASSET','PROVIDER','TYPE','STATUS','ACTIONS'],rows);
   }
-  async function loadMedia() {
-    const host = $('#media-table'); host.textContent = 'Loading media…';
-    const result = await db.from('media_assets').select('*').order('created_at',{ascending:false});
-    if (result.error) { host.textContent = 'Could not load media: ' + errorText(result.error); return; }
-    cache.media = result.data || [];
-    const rows = cache.media.map((m) => '<tr><td><b>' + esc(m.original_name) + '</b><small>' + esc(m.mime_type || m.asset_type) + '</small></td><td>' + esc(m.provider) + '</td><td>' + esc(m.asset_type) + '</td><td>' + statusPill(m.status) + '</td><td><div class="table-actions"><button data-edit="media" data-id="' + esc(m.id) + '">Edit</button><button data-delete="media" data-id="' + esc(m.id) + '">Delete</button></div></td></tr>').join('');
-    host.innerHTML = table(['ASSET','PROVIDER','TYPE','STATUS','ACTIONS'], rows);
+  async function loadContent(){
+    const {data,error}=await db.from('site_settings').select('key,value').in('key',['hero','about','contact']);
+    if(error){notify('Content could not be loaded: '+errText(error),true);return;}
+    const map=Object.fromEntries((data||[]).map(r=>[r.key,r.value||{}]));
+    const hero=map.hero||{},about=map.about||{},contact=map.contact||{};
+    $('#hero-eyebrow').value=hero.eyebrow||'';$('#hero-headline').value=hero.headline||'';$('#hero-intro').value=hero.intro||'';
+    $('#about-title').value=about.title||'';$('#about-body').value=about.body||'';
+    $('#contact-headline').value=contact.headline||'';$('#contact-intro').value=contact.intro||'';
   }
-  async function loadContent() {
-    const result = await db.from('site_settings').select('key,value').in('key',['hero','about','contact']);
-    if (result.error) { notify('Content could not be loaded: ' + errorText(result.error), true); return; }
-    const map = Object.fromEntries((result.data || []).map((row) => [row.key,row.value || {}]));
-    const hero = map.hero || {}, about = map.about || {}, contact = map.contact || {};
-    $('#hero-eyebrow').value = hero.eyebrow || '';
-    $('#hero-headline').value = hero.headline || '';
-    $('#hero-intro').value = hero.intro || '';
-    $('#about-title').value = about.title || '';
-    $('#about-body').value = about.body || '';
-    $('#contact-headline').value = contact.headline || '';
-    $('#contact-intro').value = contact.intro || '';
-  }
-  async function saveContent() {
-    const rows = [
+  async function saveContent(){
+    const rows=[
       {key:'hero',value:{eyebrow:$('#hero-eyebrow').value.trim(),headline:$('#hero-headline').value.trim(),intro:$('#hero-intro').value.trim()},is_public:true,description:'Public homepage hero content'},
       {key:'about',value:{title:$('#about-title').value.trim(),body:$('#about-body').value.trim()},is_public:true,description:'Public about section'},
       {key:'contact',value:{headline:$('#contact-headline').value.trim(),intro:$('#contact-intro').value.trim()},is_public:true,description:'Public contact section'}
     ];
-    const result = await db.from('site_settings').upsert(rows,{onConflict:'key'});
-    if (result.error) notify('Save failed: ' + errorText(result.error), true);
-    else notify('Site content saved. Refresh the public site to view changes.');
+    const {error}=await db.from('site_settings').upsert(rows,{onConflict:'key'});
+    if(error)notify('Save failed: '+errText(error),true);else{notify('Site content saved. Refresh the public site to view changes.');}
   }
-  async function loadMessages() {
-    const host = $('#messages-table'); host.textContent = 'Loading messages…';
-    const result = await db.from('contact_messages').select('*').order('created_at',{ascending:false}).limit(100);
-    if (result.error) { host.textContent = 'Could not load messages: ' + errorText(result.error); return; }
-    cache.messages = result.data || [];
-    host.innerHTML = cache.messages.length ? cache.messages.map((m) =>
-      '<article class="message-card"><div><h4>' + esc(m.subject || 'Portfolio enquiry') + '</h4><small>' + esc(m.name) + ' · ' + esc(m.email) + ' · ' + new Date(m.created_at).toLocaleString() + '</small><p>' + esc(m.message) + '</p></div><div><select data-message-status="' + esc(m.id) + '"><option value="new" ' + (m.status === 'new' ? 'selected' : '') + '>New</option><option value="read" ' + (m.status === 'read' ? 'selected' : '') + '>Read</option><option value="replied" ' + (m.status === 'replied' ? 'selected' : '') + '>Replied</option><option value="archived" ' + (m.status === 'archived' ? 'selected' : '') + '>Archived</option></select></div></article>'
-    ).join('') : '<div class="empty-row">No contact messages yet.</div>';
+  async function loadMessages(){
+    const host=$('#messages-table');host.textContent='Loading messages…';
+    const {data,error}=await db.from('contact_messages').select('*').order('created_at',{ascending:false}).limit(100);
+    if(error){host.textContent='Could not load messages: '+errText(error);return;}
+    cache.messages=data||[];
+    host.innerHTML=cache.messages.length?cache.messages.map(m=>`<article class="message-card"><div><h4>${esc(m.subject||'Portfolio enquiry')}</h4><small>${esc(m.name)} · ${esc(m.email)} · ${new Date(m.created_at).toLocaleString()}</small><p>${esc(m.message)}</p>${m.admin_reply?`<p class="admin-reply-preview"><b>Your reply:</b> ${esc(m.admin_reply)}</p>`:''}<div class="table-actions"><button type="button" data-reply-message="${m.id}">Reply by email ↗</button></div></div><div><select data-message-status="${m.id}"><option value="new" ${m.status==='new'?'selected':''}>New</option><option value="read" ${m.status==='read'?'selected':''}>Read</option><option value="replied" ${m.status==='replied'?'selected':''}>Replied</option><option value="archived" ${m.status==='archived'?'selected':''}>Archived</option></select></div></article>`).join(''):'<div class="empty-row">No contact messages yet.</div>';
   }
-  function field(label,name,value,type,full,extra) {
-    return '<label class="' + (full ? 'full' : '') + '">' + label + '<input name="' + name + '" type="' + (type || 'text') + '" value="' + esc(value) + '" ' + (extra || '') + '></label>';
-  }
-  function textarea(label,name,value,full,rows) {
-    return '<label class="' + (full === false ? '' : 'full') + '">' + label + '<textarea name="' + name + '" rows="' + (rows || 3) + '">' + esc(value) + '</textarea></label>';
-  }
-  function selectField(label,name,value,options,full) {
-    const opts = options.map((o) => '<option value="' + esc(o[0]) + '" ' + (String(value) === String(o[0]) ? 'selected' : '') + '>' + esc(o[1]) + '</option>').join('');
-    return '<label class="' + (full ? 'full' : '') + '">' + label + '<select name="' + name + '">' + opts + '</select></label>';
-  }
-  function openModal(type,record) {
-    record = record || {};
-    modalType = type; editingId = record.id || null; $('#modal').hidden = false;
-    const form = $('#modal-fields');
-    if (type === 'project') {
-      $('#modal-title').textContent = editingId ? 'Edit project' : 'Add project';
-      form.innerHTML = field('Project title','title',record.title || '') +
-        field('URL slug','slug',record.slug || '') + field('Category','category',record.category || '') +
-        field('Project URL','project_url',record.project_url || '','url') +
-        textarea('Short description','short_description',record.short_description || '',true,2) +
-        textarea('Description','description_text',record.description?.summary || record.description?.body || '',true,3) +
-        field('Technologies (comma separated)','technologies',(record.technologies || []).join(',')) +
-        selectField('Publication','status',record.status || 'draft',[['draft','Draft'],['published','Published'],['archived','Archived']]) +
-        selectField('Featured','featured',String(!!record.featured),[['true','Yes'],['false','No']]);
-    } else if (type === 'skill') {
-      $('#modal-title').textContent = editingId ? 'Edit skill' : 'Add skill';
-      form.innerHTML = field('Skill name','name',record.name || '') + field('Category','category',record.category || '') +
-        field('Icon name','icon_name',record.icon_name || '') + field('Display order','sort_order',record.sort_order ?? 0,'number') +
-        textarea('Description','description',record.description || '',true,3) +
-        selectField('Visible on site','is_visible',String(record.is_visible !== false),[['true','Visible'],['false','Hidden']]);
-    } else if (type === 'achievement') {
-      $('#modal-title').textContent = editingId ? 'Edit achievement' : 'Add achievement';
-      form.innerHTML = field('Title','title',record.title || '') + field('Issuer','issuer',record.issuer || '') +
-        field('Date','awarded_on',record.awarded_on || '','date') + field('Credential URL','credential_url',record.credential_url || '','url') +
-        textarea('Description','description',record.description || '',true,3) +
-        selectField('Publication','status',record.status || 'draft',[['draft','Draft'],['published','Published'],['archived','Archived']]);
-    } else if (type === 'media') {
-      $('#modal-title').textContent = editingId ? 'Edit media details' : 'Register external media link';
-      form.innerHTML = field('Display name','original_name',record.original_name || '') +
-        field('Public asset URL','public_url',record.public_url || '','url',true,'required') +
-        selectField('Media type','asset_type',record.asset_type || 'image',[['image','Image'],['video','Video'],['document','Document'],['audio','Audio'],['animation','Animation'],['other','Other']]) +
-        selectField('Provider','provider',record.provider || 'external',[['external','External link'],['cloudflare_r2','Cloudflare R2'],['vimeo','Vimeo']]) +
-        field('MIME type','mime_type',record.mime_type || '') + textarea('Caption','caption',record.caption || '',true,2) +
-        selectField('Publication','status',record.status || 'draft',[['draft','Draft'],['published','Published'],['archived','Archived']]) +
-        selectField('Public visibility','is_public',String(!!record.is_public),[['true','Public'],['false','Private']]);
+  async function uploadFiles(files){
+    const progress=$('#upload-progress');progress.hidden=false;progress.textContent='Preparing upload…';
+    for(const file of files){
+      if(file.size>100*1024*1024){notify(file.name+' is larger than 100 MB.',true);continue;}
+      if(!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|application\/pdf)$/.test(file.type)){notify('Unsupported file type: '+file.name,true);continue;}
+      const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const key=`uploads/${new Date().getFullYear()}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+      progress.textContent='Uploading '+file.name+'…';
+      const {error:upError}=await db.storage.from('portfolio-media').upload(key,file,{cacheControl:'31536000',upsert:false,contentType:file.type});
+      if(upError){notify('Upload failed: '+errText(upError),true);continue;}
+      const {data:{publicUrl}}=db.storage.from('portfolio-media').getPublicUrl(key);
+      const kind=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':'document';
+      const {error:rowError}=await db.from('media_assets').insert({provider:'external',asset_type:kind,storage_key:key,public_url:publicUrl,original_name:file.name,mime_type:file.type,size_bytes:file.size,folder_path:'/uploads',is_public:true,status:'published',metadata:{storageProvider:'supabase'}});
+      if(rowError){await db.storage.from('portfolio-media').remove([key]);notify('File uploaded but media record failed: '+errText(rowError),true);continue;}
     }
+    progress.textContent='Upload process finished.';setTimeout(()=>{progress.hidden=true;},2500);await loadMedia();await loadOverview();
   }
-  function closeModal() {
-    $('#modal').hidden = true; $('#modal-form').reset(); editingId = null; modalType = null;
+  async function loadInsights(){const host=$('#insights-panel');host.textContent='Loading analytics…';const {data,error}=await db.from('site_analytics').select('event_type,page_path,device_type,created_at').order('created_at',{ascending:false}).limit(200);if(error){host.textContent='Analytics unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.event_type)}</td><td>${esc(x.page_path)}</td><td>${esc(x.device_type||'unknown')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['EVENT','PAGE','DEVICE','TIME'],rows||'');}
+  async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
+  async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
+  async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else notify('Site settings saved.');}
+  async function uploadFiles(files){
+    const progress=$('#upload-progress');progress.hidden=false;progress.textContent='Preparing upload…';
+    for(const file of files){
+      if(file.size>100*1024*1024){notify(file.name+' is larger than 100 MB.',true);continue;}
+      if(!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|application\/pdf)$/.test(file.type)){notify('Unsupported file type: '+file.name,true);continue;}
+      const ext=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'');
+      const key=`uploads/${new Date().getFullYear()}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+      progress.textContent='Uploading '+file.name+'…';
+      const {error:upError}=await db.storage.from('portfolio-media').upload(key,file,{cacheControl:'31536000',upsert:false,contentType:file.type});
+      if(upError){notify('Upload failed: '+errText(upError),true);continue;}
+      const {data:{publicUrl}}=db.storage.from('portfolio-media').getPublicUrl(key);
+      const kind=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':'document';
+      const {error:rowError}=await db.from('media_assets').insert({provider:'external',asset_type:kind,storage_key:key,public_url:publicUrl,original_name:file.name,mime_type:file.type,size_bytes:file.size,folder_path:'/uploads',is_public:true,status:'published',metadata:{storageProvider:'supabase'}});
+      if(rowError){await db.storage.from('portfolio-media').remove([key]);notify('File uploaded but media record failed: '+errText(rowError),true);continue;}
+    }
+    progress.textContent='Upload process finished.';setTimeout(()=>{progress.hidden=true;},2500);await loadMedia();await loadOverview();
   }
-  async function saveModal(event) {
-    event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget).entries());
-    let tableName, payload;
-    if (modalType === 'project') {
-      tableName = 'projects';
-      payload = {slug:slugify(values.slug || values.title),title:values.title.trim(),category:values.category.trim() || null,project_url:values.project_url.trim() || null,short_description:values.short_description.trim() || null,description:{summary:values.description_text.trim()},technologies:values.technologies.split(',').map((x)=>x.trim()).filter(Boolean),status:values.status,featured:values.featured === 'true',sort_order:cache.projects?.find((x)=>x.id === editingId)?.sort_order || 0};
-    } else if (modalType === 'skill') {
-      tableName = 'skills';
-      payload = {name:values.name.trim(),category:values.category.trim(),icon_name:values.icon_name.trim() || null,sort_order:Number(values.sort_order) || 0,description:values.description.trim() || null,is_visible:values.is_visible === 'true'};
-    } else if (modalType === 'achievement') {
-      tableName = 'achievements';
-      payload = {title:values.title.trim(),issuer:values.issuer.trim() || null,awarded_on:values.awarded_on || null,credential_url:values.credential_url.trim() || null,description:values.description.trim() || null,status:values.status,sort_order:cache.achievements?.find((x)=>x.id === editingId)?.sort_order || 0};
-    } else if (modalType === 'media') {
-      tableName = 'media_assets';
-      payload = {original_name:values.original_name.trim(),public_url:values.public_url.trim(),asset_type:values.asset_type,provider:values.provider,mime_type:values.mime_type.trim() || null,caption:values.caption.trim() || null,status:values.status,is_public:values.is_public === 'true',folder_path:'/'};
-    } else return;
-    if (editingId) payload.id = editingId;
-    const submit = $('#modal-form').querySelector('[type="submit"]');
-    submit.disabled = true; submit.textContent = 'Saving…';
-    const result = await db.from(tableName).upsert(payload);
-    submit.disabled = false; submit.textContent = 'Save changes';
-    if (result.error) { notify('Save failed: ' + errorText(result.error), true); return; }
-    closeModal(); notify('Saved successfully.');
-    if (tableName === 'projects') loadProjects();
-    if (tableName === 'skills') loadSkills();
-    if (tableName === 'achievements') loadAchievements();
-    if (tableName === 'media_assets') loadMedia();
-    loadOverview();
+  async function loadInsights(){const host=$('#insights-panel');host.textContent='Loading analytics…';const {data,error}=await db.from('site_analytics').select('event_type,page_path,device_type,created_at').order('created_at',{ascending:false}).limit(200);if(error){host.textContent='Analytics unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.event_type)}</td><td>${esc(x.page_path)}</td><td>${esc(x.device_type||'unknown')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['EVENT','PAGE','DEVICE','TIME'],rows||'');}
+  async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
+  async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
+  async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else notify('Site settings saved.');}
+  const field=(label,name,value='',type='text',full=false,extra='')=>`<label class="${full?'full':''}">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
+  const textarea=(label,name,value='',full=true,rows=3)=>`<label class="${full?'full':''}">${label}<textarea name="${name}" rows="${rows}">${esc(value)}</textarea></label>`;
+  const select=(label,name,value,options,full=false)=>`<label class="${full?'full':''}">${label}<select name="${name}">${options.map(o=>`<option value="${esc(o[0])}" ${value===o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
+  function openModal(type,record={}){
+    modalType=type;editingId=record.id||null;$('#modal').hidden=false;
+    const form=$('#modal-fields');
+    if(type==='project'){
+      $('#modal-title').textContent=editingId?'Edit project':'Add project';
+      const mediaOptions=(cache.media||[]).filter(m=>m.public_url).map(m=>[m.id,`${m.asset_type.toUpperCase()} · ${m.original_name}`]);const selectedMedia=(cache.projectMedia||[]).filter(x=>x.project_id===record.id).map(x=>x.media_asset_id);form.innerHTML=field('Project title','title',record.title||'')+field('URL slug','slug',record.slug||'')+field('Category','category',record.category||'')+field('Project URL','project_url',record.project_url||'','url')+textarea('Short description','short_description',record.short_description||'',true,2)+textarea('Description','description_text',record.description?.summary||record.description?.body||'',true,3)+field('Technologies (comma separated)','technologies',(record.technologies||[]).join(','))+select('Cover media','cover_asset_id',record.cover_asset_id||'', [['','No cover'],...mediaOptions.filter(x=>cache.media.find(m=>m.id===x[0])?.asset_type==='image')])+`<label class="full">Project gallery media<select name="gallery_media_ids" multiple size="5">${mediaOptions.map(o=>`<option value="${esc(o[0])}" ${selectedMedia.includes(o[0])?'selected':''}>${esc(o[1])}</option>`).join('')}</select><small>Hold Ctrl / Command to select multiple photos and videos.</small></label>`+select('Publication','status',record.status||'draft',[['draft','Draft'],['published','Published'],['archived','Archived']])+select('Featured','featured',String(!!record.featured),[['true','Yes'],['false','No']]);
+    }else if(type==='skill'){
+      $('#modal-title').textContent=editingId?'Edit skill':'Add skill';
+      form.innerHTML=field('Skill name','name',record.name||'')+field('Category','category',record.category||'')+field('Icon name','icon_name',record.icon_name||'')+field('Display order','sort_order',record.sort_order??0,'number')+textarea('Description','description',record.description||'',true,3)+select('Visible on site','is_visible',String(record.is_visible!==false),[['true','Visible'],['false','Hidden']]);
+    }else if(type==='achievement'){
+      $('#modal-title').textContent=editingId?'Edit achievement':'Add achievement';
+      form.innerHTML=field('Title','title',record.title||'')+field('Issuer','issuer',record.issuer||'')+field('Date','awarded_on',record.awarded_on||'','date')+field('Credential URL','credential_url',record.credential_url||'','url')+textarea('Description','description',record.description||'',true,3)+select('Publication','status',record.status||'draft',[['draft','Draft'],['published','Published'],['archived','Archived']]);
+    }else if(type==='media'){
+      $('#modal-title').textContent=editingId?'Edit media details':'Register external media link';
+      form.innerHTML=field('Display name','original_name',record.original_name||'')+field('Public asset URL','public_url',record.public_url||'','url',true,'required')+select('Media type','asset_type',record.asset_type||'image',[['image','Image'],['video','Video'],['document','Document'],['audio','Audio'],['animation','Animation'],['other','Other']])+select('Provider','provider',record.provider||'external',[['external','External link'],['cloudflare_r2','Cloudflare R2'],['vimeo','Vimeo']])+field('MIME type','mime_type',record.mime_type||'')+textarea('Caption','caption',record.caption||'',true,2)+select('Publication','status',record.status||'draft',[['draft','Draft'],['published','Published'],['archived','Archived']])+select('Public visibility','is_public',String(!!record.is_public),[['true','Public'],['false','Private']]);
+    }
+    $('#modal').dataset.type=type;
   }
-  function findRecord(type,id) {
-    const key = {project:'projects',skill:'skills',achievement:'achievements',media:'media'}[type];
-    return cache[key]?.find((item) => item.id === id);
+  function closeModal(){$('#modal').hidden=true;$('#modal-form').reset();editingId=null;modalType=null;}
+  async function saveModal(event){
+    event.preventDefault();const data=Object.fromEntries(new FormData(event.currentTarget).entries());let table,payload;
+    if(modalType==='project'){table='projects';payload={slug:slugify(data.slug||data.title),title:data.title.trim(),category:data.category.trim()||null,project_url:data.project_url.trim()||null,short_description:data.short_description.trim()||null,description:{summary:data.description_text.trim()},cover_asset_id:data.cover_asset_id||null,technologies:data.technologies.split(',').map(x=>x.trim()).filter(Boolean),status:data.status,featured:data.featured==='true',sort_order:cache.projects?.find(x=>x.id===editingId)?.sort_order||0};}
+    if(modalType==='skill'){table='skills';payload={name:data.name.trim(),category:data.category.trim(),icon_name:data.icon_name.trim()||null,sort_order:Number(data.sort_order)||0,description:data.description.trim()||null,is_visible:data.is_visible==='true'};}
+    if(modalType==='achievement'){table='achievements';payload={title:data.title.trim(),issuer:data.issuer.trim()||null,awarded_on:data.awarded_on||null,credential_url:data.credential_url.trim()||null,description:data.description.trim()||null,status:data.status,sort_order:cache.achievements?.find(x=>x.id===editingId)?.sort_order||0};}
+    if(modalType==='media'){table='media_assets';payload={original_name:data.original_name.trim(),public_url:data.public_url.trim(),asset_type:data.asset_type,provider:data.provider,mime_type:data.mime_type.trim()||null,caption:data.caption.trim()||null,status:data.status,is_public:data.is_public==='true',folder_path:'/'};}
+    if(editingId)payload.id=editingId;
+    const submit=$('#modal-form').querySelector('[type="submit"]');submit.disabled=true;submit.textContent='Saving…';
+    const {data:saved,error}=await db.from(table).upsert(payload).select().single();
+    if(!error&&modalType==='project'&&saved?.id){const ids=Array.from($('#modal-fields [name=gallery_media_ids]')?.selectedOptions||[]).map(o=>o.value);await db.from('project_media').delete().eq('project_id',saved.id);if(ids.length){const {error:linkError}=await db.from('project_media').insert(ids.map((media_asset_id,index)=>({project_id:saved.id,media_asset_id,sort_order:index})));if(linkError)notify('Project saved, but gallery linking failed: '+errText(linkError),true);}}
+    submit.disabled=false;submit.textContent='Save changes';
+    if(error){notify('Save failed: '+errText(error),true);return;}
+    closeModal();notify('Saved successfully.');if(modalType==='project')loadProjects();if(table==='projects')loadProjects();if(table==='skills')loadSkills();if(table==='achievements')loadAchievements();if(table==='media')loadMedia();loadOverview();
   }
-  async function deleteRecord(type,id) {
-    const config = {project:['projects','projects'],skill:['skills','skills'],achievement:['achievements','achievements'],media:['media_assets','media']};
-    const target = config[type];
-    const item = target && cache[target[1]]?.find((row) => row.id === id);
-    if (!item || !window.confirm('Delete "' + (item.title || item.name || item.original_name) + '"? This cannot be undone.')) return;
-    const result = await db.from(target[0]).delete().eq('id',id);
-    if (result.error) { notify('Delete failed: ' + errorText(result.error), true); return; }
+  async function deleteRecord(type,id){
+    const map={project:['projects',cache.projects],skill:['skills',cache.skills],achievement:['achievements',cache.achievements],media:['media_assets',cache.media]};
+    const [table,rows]=map[type]||[];const item=rows?.find(x=>x.id===id);
+    if(!item||!confirm(`Delete “${item.title||item.name||item.original_name}”? This cannot be undone.`))return;
+    if(type==='media'&&item.storage_key){const {error:storageError}=await db.storage.from('portfolio-media').remove([item.storage_key]);if(storageError){notify('File removal failed: '+errText(storageError),true);return;}}
+    if(type==='media'&&item.storage_key){const {error:storageError}=await db.storage.from('portfolio-media').remove([item.storage_key]);if(storageError){notify('File removal failed: '+errText(storageError),true);return;}}
+    const {error}=await db.from(table).delete().eq('id',id);
+    if(error){notify('Delete failed: '+errText(error),true);return;}
     notify('Item deleted.');
-    if (type === 'project') loadProjects();
-    if (type === 'skill') loadSkills();
-    if (type === 'achievement') loadAchievements();
-    if (type === 'media') loadMedia();
-    loadOverview();
+    if(type==='project')loadProjects();if(type==='skill')loadSkills();if(type==='achievement')loadAchievements();if(type==='media')loadMedia();loadOverview();
   }
-  document.addEventListener('click',(event) => {
-    const nav = event.target.closest('[data-view]');
-    if (nav) { switchView(nav.dataset.view); return; }
-    const edit = event.target.closest('[data-edit]');
-    if (edit) { const record = findRecord(edit.dataset.edit,edit.dataset.id); if (record) openModal(edit.dataset.edit,record); return; }
-    const remove = event.target.closest('[data-delete]');
-    if (remove) deleteRecord(remove.dataset.delete,remove.dataset.id);
+  function find(type,id){return cache[({project:'projects',skill:'skills',achievement:'achievements',media:'media'})[type]]?.find(x=>x.id===id);}
+  document.addEventListener('click',e=>{
+    const nav=e.target.closest('[data-view]');if(nav){switchView(nav.dataset.view);return;}
+    const edit=e.target.closest('[data-edit]');if(edit){const rec=find(edit.dataset.edit,edit.dataset.id);if(rec)openModal(edit.dataset.edit,rec);return;}
+    const del=e.target.closest('[data-delete]');if(del){deleteRecord(del.dataset.delete,del.dataset.id);return;}
+    const reply=e.target.closest('[data-reply-message]');if(reply){const m=cache.messages.find(x=>x.id===reply.dataset.replyMessage);if(m){const body=prompt('Write your reply to '+m.name+':',m.admin_reply||'');if(body===null)return;const subject='Re: '+(m.subject||'Portfolio enquiry');const href='mailto:'+encodeURIComponent(m.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body+'\n\n— Ashmil PT');window.location.href=href;db.from('contact_messages').update({admin_reply:body,status:'replied',replied_at:new Date().toISOString(),replied_by:currentUser?.id}).eq('id',m.id).then(({error})=>{if(error)notify('Email opened, but reply status could not be saved: '+errText(error),true);else{notify('Email draft opened and reply saved.');loadMessages();}});}return;}
   });
-  document.addEventListener('change',async (event) => {
-    const id = event.target.dataset.messageStatus;
-    if (!id) return;
-    const result = await db.from('contact_messages').update({status:event.target.value}).eq('id',id);
-    if (result.error) notify('Could not update message: ' + errorText(result.error), true);
-    else notify('Message status updated.');
+  document.addEventListener('change',async e=>{
+    const id=e.target.dataset.messageStatus;if(!id)return;
+    const {error}=await db.from('contact_messages').update({status:e.target.value}).eq('id',id);
+    if(error)notify('Could not update message: '+errText(error),true);else notify('Message status updated.');
   });
-  async function accountLogin(event) {
-    event.preventDefault();
-    const email = $('#admin-email').value.trim().toLowerCase();
-    const password = $('#admin-pass').value;
-    const button = $('#account-login');
-    if (!email || !password) { setLogin('Enter your administrator email and password.',true); return; }
-    button.disabled = true; button.textContent = 'Authenticating…';
-    setLogin('Checking your administrator account…');
-    try {
-      const result = await db.auth.signInWithPassword({email,password});
-      if (result.error) { setLogin(errorText(result.error),true); return; }
-      await acceptSession(result.data.session);
-    } catch (error) {
-      setLogin(errorText(error),true);
-    } finally {
-      button.disabled = false; button.textContent = 'Sign In to Command Center';
-    }
-  }
-  function togglePassword() {
-    const input = $('#admin-pass'), button = $('#toggle-password');
-    const reveal = input.type === 'password';
-    input.type = reveal ? 'text' : 'password';
-    button.textContent = reveal ? 'Hide' : 'Show';
-    button.setAttribute('aria-pressed',String(reveal));
-  }
-  async function googleLogin() {
-    setLogin('Opening Google sign-in…');
-    const result = await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin,queryParams:{prompt:'select_account'}}});
-    if (result.error) setLogin(errorText(result.error),true);
-  }
-  async function start() {
-    if (!window.supabase?.createClient || !cfg.supabaseUrl || !cfg.supabasePublishableKey) {
-      setLogin('Supabase configuration is missing.',true); return;
-    }
-    db = window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce'}});
+  async function start(){
+    if(!window.supabase?.createClient||!cfg.supabaseUrl||!cfg.supabasePublishableKey){setLogin('Supabase configuration is missing.');return;}
+    db=window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,flowType:'pkce'}});
     $('#account-login-form').addEventListener('submit',accountLogin);
     $('#toggle-password').addEventListener('click',togglePassword);
-    $('#google-login').addEventListener('click',googleLogin);
-    $('#sign-out').addEventListener('click',async () => { await db.auth.signOut(); location.reload(); });
-    $('#add-project').addEventListener('click',() => openModal('project'));
-    $('#add-skill').addEventListener('click',() => openModal('skill'));
-    $('#add-achievement').addEventListener('click',() => openModal('achievement'));
-    $('#add-media').addEventListener('click',() => openModal('media'));
+    $('#google-login').addEventListener('click',login);
+    $('#sign-out').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
+    $('#add-project').addEventListener('click',()=>openModal('project'));
+    $('#add-skill').addEventListener('click',()=>openModal('skill'));
+    $('#add-achievement').addEventListener('click',()=>openModal('achievement'));
+    $('#add-media').addEventListener('click',()=>openModal('media'));
+    $('#choose-upload').addEventListener('click',()=>$('#media-upload-input').click());
+    $('#media-upload-input').addEventListener('change',e=>uploadFiles(Array.from(e.target.files||[])));
+    $('#upload-zone').addEventListener('dragover',e=>{e.preventDefault();e.currentTarget.classList.add('dragging');});
+    $('#upload-zone').addEventListener('dragleave',e=>e.currentTarget.classList.remove('dragging'));
+    $('#upload-zone').addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragging');uploadFiles(Array.from(e.dataTransfer.files||[]));});
+    $('#refresh-insights').addEventListener('click',loadInsights);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
+    $('#choose-upload').addEventListener('click',()=>$('#media-upload-input').click());
+    $('#media-upload-input').addEventListener('change',e=>uploadFiles(Array.from(e.target.files||[])));
+    $('#upload-zone').addEventListener('dragover',e=>{e.preventDefault();e.currentTarget.classList.add('dragging');});
+    $('#upload-zone').addEventListener('dragleave',e=>e.currentTarget.classList.remove('dragging'));
+    $('#upload-zone').addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragging');uploadFiles(Array.from(e.dataTransfer.files||[]));});
+    $('#refresh-insights').addEventListener('click',loadInsights);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#save-content').addEventListener('click',saveContent);
     $('#refresh-messages').addEventListener('click',loadMessages);
-    $('#close-modal').addEventListener('click',closeModal);
-    $('#cancel-modal').addEventListener('click',closeModal);
+    $('#close-modal').addEventListener('click',closeModal);$('#cancel-modal').addEventListener('click',closeModal);
     $('#modal-form').addEventListener('submit',saveModal);
-    const result = await db.auth.getSession();
-    if (result.error) setLogin('Could not read sign-in session: ' + errorText(result.error),true);
-    if (result.data.session) await acceptSession(result.data.session);
-    db.auth.onAuthStateChange((_event,newSession) => { window.setTimeout(() => acceptSession(newSession),0); });
+    const {data:{session},error}=await db.auth.getSession();
+    if(error)setLogin('Could not read your sign-in session: '+errText(error),true);
+    if(session)await acceptSession(session);
+    db.auth.onAuthStateChange((_event,newSession)=>{setTimeout(()=>acceptSession(newSession),0);});
+    db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
+    db.channel('portfolio-inbox-live').on('postgres_changes',{event:'*',schema:'public',table:'contact_messages'},()=>{if(!$('#view-messages').classList.contains('active'))return;loadMessages();}).subscribe();
+  }
+  async function accountLogin(event){
+    event.preventDefault();
+    const email=$('#admin-email').value.trim().toLowerCase();
+    const password=$('#admin-pass').value;
+    const button=$('#account-login');
+    if(!email||!password){setLogin('Enter your administrator email and password.',true);return;}
+    if(allow&&email!==allow){setLogin('Access denied. This email is not authorised for the admin workspace.',true);return;}
+    button.disabled=true;button.textContent='Authenticating…';
+    setLogin('Checking your administrator account…');
+    try{
+      const {data,error}=await db.auth.signInWithPassword({email,password});
+      if(error){setLogin(errText(error),true);return;}
+      await acceptSession(data.session);
+    }catch(error){setLogin(errText(error),true);}
+    finally{button.disabled=false;button.textContent='Sign In to Command Center';}
+  }
+  function togglePassword(){
+    const input=$('#admin-pass'),button=$('#toggle-password');
+    const reveal=input.type==='password';
+    input.type=reveal?'text':'password';
+    button.textContent=reveal?'Hide':'Show';
+    button.setAttribute('aria-pressed',String(reveal));
+  }
+  async function login(){
+    setLogin('Opening Google sign-in…');
+    const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin,queryParams:{prompt:'select_account'}}});
+    if(error)setLogin(errText(error),true);
   }
   document.addEventListener('DOMContentLoaded',start);
 })();
