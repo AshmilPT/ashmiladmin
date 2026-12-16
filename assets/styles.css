@@ -999,3 +999,20 @@ body{background:radial-gradient(ellipse at 78% 0%,rgba(64,50,157,.19),transparen
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #39d5ff;outline-offset:3px}
 @media(max-width:720px){.upload-zone{align-items:flex-start;flex-wrap:wrap}.upload-zone .primary-button{margin-left:62px}.stat-card{min-width:0}.topbar{gap:12px}.content-area{padding-inline:14px}}
 #send-reply-email{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+
+
+/* Responsive table actions and reliable workspace scrolling */
+.admin-main,.content-area,.view { min-width: 0; }
+.content-area { overflow: visible; }
+.table-panel { max-width: 100%; overflow-x: auto; overflow-y: visible; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.data-table { min-width: 620px; }
+.table-actions { flex-wrap: nowrap; align-items: center; }
+.table-actions button { flex: 0 0 auto; white-space: nowrap; min-height: 32px; }
+.view-head { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .content-area { padding: 22px 14px 42px; }
+  .table-panel { border-radius: 8px; }
+  .data-table th,.data-table td { padding: 12px 13px; }
+  .view-head { align-items: flex-start; }
+  .view-head > button { flex: 0 0 auto; }
+}
