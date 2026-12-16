@@ -54,13 +54,15 @@
       requestAnimationFrame(tick);
     });
   }
+  async function logAction(action,entity_type=null,entity_id=null,details={}){try{await db.from('admin_activity').insert({actor_id:currentUser?.id||null,action,entity_type,entity_id,details});}catch(e){console.warn('Activity log write skipped',e);}}
   async function loadOverview(){
     try{
-      const [projects,media,skills,messages]=await Promise.all([
-        countRows('projects'),countRows('media_assets'),countRows('skills'),countRows('contact_messages')
+      const [projects,media,messages,pageViews,visitorRows]=await Promise.all([
+        countRows('projects'),countRows('media_assets'),countRows('contact_messages'),countRows('site_analytics',q=>q.eq('event_type','page_view')),db.from('site_analytics').select('session_id').eq('event_type','page_view').limit(2000)
       ]);
+      const visitors=new Set((visitorRows.data||[]).map(x=>x.session_id).filter(Boolean)).size;
       $('#stats-grid').innerHTML=[
-        ['PROJECTS',projects,'In your CMS'],['MEDIA ASSETS',media,'Registered media items'],['SKILLS',skills,'Visible capabilities'],['MESSAGES',messages,'Received enquiries']
+        ['VISITORS',visitors,'Unique browser sessions'],['PAGE VIEWS',pageViews,'Recorded page visits'],['PROJECTS',projects,'Portfolio entries'],['MESSAGES',messages,'Visitor enquiries']
       ].map(x=>`<article class="stat-card"><span>${x[0]}</span><strong data-count="${Number(x[1])||0}">${x[1]}</strong><small>${x[2]}</small></article>`).join('');
       animateStats();
       const {data,error}=await db.from('projects').select('id,title,category,status,updated_at').order('updated_at',{ascending:false}).limit(5);
@@ -119,14 +121,14 @@
       {key:'contact',value:{headline:$('#contact-headline').value.trim(),intro:$('#contact-intro').value.trim()},is_public:true,description:'Public contact section'}
     ];
     const {error}=await db.from('site_settings').upsert(rows,{onConflict:'key'});
-    if(error)notify('Save failed: '+errText(error),true);else{notify('Site content saved. Refresh the public site to view changes.');}
+    if(error)notify('Save failed: '+errText(error),true);else{await logAction('Updated portfolio content','site_settings',null,{sections:['hero','about','contact']});notify('Site content saved and published to the public portfolio.');}
   }
   async function loadMessages(){
     const host=$('#messages-table');host.textContent='Loading messages…';
     const {data,error}=await db.from('contact_messages').select('*').order('created_at',{ascending:false}).limit(100);
     if(error){host.textContent='Could not load messages: '+errText(error);return;}
     cache.messages=data||[];
-    host.innerHTML=cache.messages.length?cache.messages.map(m=>`<article class="message-card"><div><h4>${esc(m.subject||'Portfolio enquiry')}</h4><small>${esc(m.name)} · ${esc(m.email)} · ${new Date(m.created_at).toLocaleString()}</small><p>${esc(m.message)}</p>${m.admin_reply?`<p class="admin-reply-preview"><b>Your reply:</b> ${esc(m.admin_reply)}</p>`:''}<div class="table-actions"><button type="button" data-reply-message="${m.id}">Reply by email ↗</button></div></div><div><select data-message-status="${m.id}"><option value="new" ${m.status==='new'?'selected':''}>New</option><option value="read" ${m.status==='read'?'selected':''}>Read</option><option value="replied" ${m.status==='replied'?'selected':''}>Replied</option><option value="archived" ${m.status==='archived'?'selected':''}>Archived</option></select></div></article>`).join(''):'<div class="empty-row">No contact messages yet.</div>';
+    host.innerHTML=cache.messages.length?cache.messages.map(m=>`<article class="message-card"><div><h4>${esc(m.subject||'Portfolio enquiry')}</h4><small>${esc(m.name)} · ${esc(m.email)} · ${new Date(m.created_at).toLocaleString()}</small><p>${esc(m.message)}</p>${m.admin_reply?`<p class="admin-reply-preview"><b>Your reply:</b> ${esc(m.admin_reply)}</p>`:''}<div class="table-actions"><button type="button" data-reply-message="${m.id}">Prepare email reply ↗</button></div></div><div><select data-message-status="${m.id}"><option value="new" ${m.status==='new'?'selected':''}>New</option><option value="read" ${m.status==='read'?'selected':''}>Read</option><option value="replied" ${m.status==='replied'?'selected':''}>Replied</option><option value="archived" ${m.status==='archived'?'selected':''}>Archived</option></select></div></article>`).join(''):'<div class="empty-row">No contact messages yet.</div>';
   }
   async function uploadFiles(files){
     const progress=$('#upload-progress');progress.hidden=false;progress.textContent='Preparing upload…';
@@ -148,7 +150,7 @@
   async function loadInsights(){const host=$('#insights-panel');host.textContent='Loading analytics…';const {data,error}=await db.from('site_analytics').select('event_type,page_path,device_type,created_at').order('created_at',{ascending:false}).limit(200);if(error){host.textContent='Analytics unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.event_type)}</td><td>${esc(x.page_path)}</td><td>${esc(x.device_type||'unknown')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['EVENT','PAGE','DEVICE','TIME'],rows||'');}
   async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
   async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
-  async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else notify('Site settings saved.');}
+  async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else{await logAction('Updated site settings','site_settings');notify('Site settings saved.');}}
   async function uploadFiles(files){
     const progress=$('#upload-progress');progress.hidden=false;progress.textContent='Preparing upload…';
     for(const file of files){
@@ -169,7 +171,7 @@
   async function loadInsights(){const host=$('#insights-panel');host.textContent='Loading analytics…';const {data,error}=await db.from('site_analytics').select('event_type,page_path,device_type,created_at').order('created_at',{ascending:false}).limit(200);if(error){host.textContent='Analytics unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.event_type)}</td><td>${esc(x.page_path)}</td><td>${esc(x.device_type||'unknown')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['EVENT','PAGE','DEVICE','TIME'],rows||'');}
   async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
   async function loadSettings(){const {data,error}=await db.from('site_settings').select('key,value').in('key',['social']);if(error){notify('Settings could not be loaded: '+errText(error),true);return;}const v=(data||[]).find(x=>x.key==='social')?.value||{};$('#setting-email').value=v.email||'ashmilpt3@gmail.com';$('#setting-instagram').value=v.instagram||'https://instagram.com/ashmilpt';$('#setting-github').value=v.github||'https://github.com/ashmilpt';}
-  async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else notify('Site settings saved.');}
+  async function saveSettings(){const value={email:$('#setting-email').value.trim(),instagram:$('#setting-instagram').value.trim(),github:$('#setting-github').value.trim()};const {error}=await db.from('site_settings').upsert({key:'social',value,is_public:true,description:'Public contact and social links'},{onConflict:'key'});if(error)notify('Settings save failed: '+errText(error),true);else{await logAction('Updated site settings','site_settings');notify('Site settings saved.');}}
   const field=(label,name,value='',type='text',full=false,extra='')=>`<label class="${full?'full':''}">${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
   const textarea=(label,name,value='',full=true,rows=3)=>`<label class="${full?'full':''}">${label}<textarea name="${name}" rows="${rows}">${esc(value)}</textarea></label>`;
   const select=(label,name,value,options,full=false)=>`<label class="${full?'full':''}">${label}<select name="${name}">${options.map(o=>`<option value="${esc(o[0])}" ${value===o[0]?'selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`;
@@ -204,7 +206,7 @@
     if(!error&&modalType==='project'&&saved?.id){const ids=Array.from($('#modal-fields [name=gallery_media_ids]')?.selectedOptions||[]).map(o=>o.value);await db.from('project_media').delete().eq('project_id',saved.id);if(ids.length){const {error:linkError}=await db.from('project_media').insert(ids.map((media_asset_id,index)=>({project_id:saved.id,media_asset_id,sort_order:index})));if(linkError)notify('Project saved, but gallery linking failed: '+errText(linkError),true);}}
     submit.disabled=false;submit.textContent='Save changes';
     if(error){notify('Save failed: '+errText(error),true);return;}
-    closeModal();notify('Saved successfully.');if(modalType==='project')loadProjects();if(table==='projects')loadProjects();if(table==='skills')loadSkills();if(table==='achievements')loadAchievements();if(table==='media')loadMedia();loadOverview();
+    const savedType=modalType,wasEditing=!!editingId;closeModal();await logAction((wasEditing?'Updated ':'Created ')+savedType,savedType,saved?.id||null);notify('Saved successfully.');if(modalType==='project')loadProjects();if(table==='projects')loadProjects();if(table==='skills')loadSkills();if(table==='achievements')loadAchievements();if(table==='media')loadMedia();loadOverview();
   }
   async function deleteRecord(type,id){
     const map={project:['projects',cache.projects],skill:['skills',cache.skills],achievement:['achievements',cache.achievements],media:['media_assets',cache.media]};
@@ -214,7 +216,7 @@
     if(type==='media'&&item.storage_key){const {error:storageError}=await db.storage.from('portfolio-media').remove([item.storage_key]);if(storageError){notify('File removal failed: '+errText(storageError),true);return;}}
     const {error}=await db.from(table).delete().eq('id',id);
     if(error){notify('Delete failed: '+errText(error),true);return;}
-    notify('Item deleted.');
+    await logAction('Deleted '+type,type,id);notify('Item deleted.');
     if(type==='project')loadProjects();if(type==='skill')loadSkills();if(type==='achievement')loadAchievements();if(type==='media')loadMedia();loadOverview();
   }
   function find(type,id){return cache[({project:'projects',skill:'skills',achievement:'achievements',media:'media'})[type]]?.find(x=>x.id===id);}
@@ -222,12 +224,12 @@
     const nav=e.target.closest('[data-view]');if(nav){switchView(nav.dataset.view);return;}
     const edit=e.target.closest('[data-edit]');if(edit){const rec=find(edit.dataset.edit,edit.dataset.id);if(rec)openModal(edit.dataset.edit,rec);return;}
     const del=e.target.closest('[data-delete]');if(del){deleteRecord(del.dataset.delete,del.dataset.id);return;}
-    const reply=e.target.closest('[data-reply-message]');if(reply){const m=cache.messages.find(x=>x.id===reply.dataset.replyMessage);if(m){const body=prompt('Write your reply to '+m.name+':',m.admin_reply||'');if(body===null)return;const subject='Re: '+(m.subject||'Portfolio enquiry');const href='mailto:'+encodeURIComponent(m.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body+'\n\n— Ashmil PT');window.location.href=href;db.from('contact_messages').update({admin_reply:body,status:'replied',replied_at:new Date().toISOString(),replied_by:currentUser?.id}).eq('id',m.id).then(({error})=>{if(error)notify('Email opened, but reply status could not be saved: '+errText(error),true);else{notify('Email draft opened and reply saved.');loadMessages();}});}return;}
+    const reply=e.target.closest('[data-reply-message]');if(reply){const m=cache.messages.find(x=>x.id===reply.dataset.replyMessage);if(m){const body=prompt('Write your reply to '+m.name+':',m.admin_reply||'');if(body===null)return;const subject='Re: '+(m.subject||'Portfolio enquiry');const href='mailto:'+encodeURIComponent(m.email)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body+'\n\n— Ashmil PT');window.location.href=href;db.from('contact_messages').update({admin_reply:body,status:'read',replied_at:null,replied_by:currentUser?.id}).eq('id',m.id).then(({error})=>{if(error)notify('Email draft opened, but reply text could not be saved: '+errText(error),true);else{notify('Email draft opened. Press Send in your email app; reply text is saved here.');loadMessages();}});}return;}
   });
   document.addEventListener('change',async e=>{
     const id=e.target.dataset.messageStatus;if(!id)return;
     const {error}=await db.from('contact_messages').update({status:e.target.value}).eq('id',id);
-    if(error)notify('Could not update message: '+errText(error),true);else notify('Message status updated.');
+    if(error)notify('Could not update message: '+errText(error),true);else{await logAction('Updated contact message status','contact_message',id,{status:e.target.value});notify('Message status updated.');}
   });
   async function start(){
     if(!window.supabase?.createClient||!cfg.supabaseUrl||!cfg.supabasePublishableKey){setLogin('Supabase configuration is missing.');return;}
