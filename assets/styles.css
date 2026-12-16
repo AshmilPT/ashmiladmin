@@ -1016,3 +1016,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .view-head { align-items: flex-start; }
   .view-head > button { flex: 0 0 auto; }
 }
+
+
+/* Music Studio */
+.music-toggle { display:flex !important; flex-direction:row !important; align-items:center; gap:10px !important; }
+.music-toggle input { width:18px !important; height:18px; accent-color:var(--coral); }
+#spotify-preview { display:block; max-width:100%; }
+#spotify-preview[hidden] { display:none; }
+#music-status { padding:10px 12px; border:1px solid var(--line); border-radius:7px; background:var(--surface-black); }
