@@ -152,6 +152,7 @@
   async function loadActivity(){const host=$('#activity-panel');host.textContent='Loading activity…';const {data,error}=await db.from('admin_activity').select('*').order('created_at',{ascending:false}).limit(100);if(error){host.textContent='Activity log unavailable: '+errText(error);return;}const rows=(data||[]).map(x=>`<tr><td>${esc(x.action)}</td><td>${esc(x.entity_type||'—')}</td><td>${new Date(x.created_at).toLocaleString()}</td></tr>`).join('');host.innerHTML=table(['ACTION','AREA','TIME'],rows||'');}
   async function loadCodeSnippets(){
     const host=$('#code-snippets-table');host.textContent='Loading code snippets…';
+    if(!Array.isArray(cache.projects)){const {data:projects}=await db.from('projects').select('id,title,slug').order('sort_order');cache.projects=projects||[];}
     const {data,error}=await db.from('site_settings').select('value').eq('key','code_snippets').maybeSingle();
     if(error){host.textContent='Could not load code snippets: '+errText(error);return;}
     cache.codeSnippets=Array.isArray(data?.value?.items)?data.value.items.filter(x=>x&&x.category==='robotics'):[];
@@ -173,7 +174,7 @@
     const form=$('#modal-fields');
     if(type==='snippet'){
       $('#modal-title').textContent=editingId?'Edit code snippet':'Add code snippet';
-      form.innerHTML=field('Snippet title','title',record.title||'', 'text',true)+'<label class="full">Category<input value="Robotics &amp; IoT" disabled><input type="hidden" name="category" value="robotics"></label>'+field('Linked project ID','projectId',record.projectId||'','text',true,'placeholder="e.g. smart-accident-detection"')+field('Language','lang',record.lang||'C++ / Arduino','text',true)+'<label class="full">Downloadable source file (optional)<input type="file" name="download_file" accept=".ino,.cpp,.c,.h,.hpp,.py,.js,.html,.css,.txt,.zip, text/plain, application/zip"><small>'+(record.download_name?'Current file: '+esc(record.download_name):'Upload a source file so visitors can download it from the project and Code sections.')+'</small></label>'+textarea('Code preview (shown in Code section)','code',record.code||'',true,12);
+      form.innerHTML=field('Snippet title','title',record.title||'', 'text',true)+'<label class="full">Category<input value="Robotics &amp; IoT" disabled><input type="hidden" name="category" value="robotics"></label>'+select('Linked project','projectId',record.projectId||'',[['','Choose a project'],...(cache.projects||[]).map(p=>[p.slug,p.title+' · '+p.slug])],true)+field('Language','lang',record.lang||'C++ / Arduino','text',true)+'<label class="full">Downloadable source file (optional)<input type="file" name="download_file" accept=".ino,.cpp,.c,.h,.hpp,.py,.js,.html,.css,.txt,.zip, text/plain, application/zip"><small>'+(record.download_name?'Current file: '+esc(record.download_name):'Upload a source file so visitors can download it from the project and Code sections.')+'</small></label>'+textarea('Code preview (shown in Code section)','code',record.code||'',true,12);
     }
     if(type==='project'){
       $('#modal-title').textContent=editingId?'Edit project':'Add project';
