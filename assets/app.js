@@ -330,7 +330,9 @@
     $('#upload-zone').addEventListener('dragover',e=>{e.preventDefault();e.currentTarget.classList.add('dragging');});
     $('#upload-zone').addEventListener('dragleave',e=>e.currentTarget.classList.remove('dragging'));
     $('#upload-zone').addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragging');uploadFiles(Array.from(e.dataTransfer.files||[]));});
-    $('#refresh-insights').addEventListener('click',loadInsights);\n    $('#save-music').addEventListener('click',saveMusicSettings);\n    $('#music-spotify-url').addEventListener('input',updateSpotifyPreview);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
+    $('#refresh-insights').addEventListener('click',loadInsights);
+    $('#save-music').addEventListener('click',saveMusicSettings);
+    $('#music-spotify-url').addEventListener('input',updateSpotifyPreview);$('#save-settings').addEventListener('click',saveSettings);$('#profile-signout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
     $('#save-content').addEventListener('click',saveContent);
     $('#refresh-messages').addEventListener('click',loadMessages);
     $('#close-modal').addEventListener('click',closeModal);$('#cancel-modal').addEventListener('click',closeModal);
